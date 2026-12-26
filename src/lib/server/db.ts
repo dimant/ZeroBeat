@@ -67,6 +67,28 @@ const MIGRATIONS = [
 		seconds integer not null default 0,
 		goal integer not null,               -- minutes: the daily goal in force on that day
 		primary key (user_id, day)
+	) without rowid;`,
+	`-- A round of Copy mode: groups heard and typed.
+	create table copy_rounds (
+		id integer primary key,
+		user_id integer not null references users (id) on delete cascade,
+		day text not null,
+		lesson integer not null,
+		wpm integer not null,
+		farnsworth integer not null,
+		started_at text not null,
+		groups integer not null default 0,
+		chars integer not null default 0,    -- characters sent
+		correct integer not null default 0   -- of those, copied right
+	);
+	create index copy_rounds_user on copy_rounds (user_id, lesson);
+	-- How well a learner copies each character, over all rounds.
+	create table copy_chars (
+		user_id integer not null references users (id) on delete cascade,
+		char text not null,
+		heard integer not null default 0,
+		correct integer not null default 0,
+		primary key (user_id, char)
 	) without rowid;`
 ];
 

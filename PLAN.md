@@ -92,11 +92,13 @@ checked: a phone with the screen locked.
 
 ## Phase 4 · Copy mode
 
-- [ ] A round of groups: hear, type, see what was wrong. Works with a phone's keyboard and a
-      real one.
-- [ ] `copy_answers`: per group, what was sent and what was typed. Accuracy per character and
-      per lesson comes from these.
-- [ ] Copy mode counts toward the day's minutes.
+- [x] A round of 20 groups at `/copy`: hear, type, see what was wrong; hear it again, skip, end
+      early. Tried with a real keyboard in Chromium. Not yet tried with a phone's keyboard.
+- [x] `copy_rounds` (groups, characters sent, characters right, per round) and `copy_chars`
+      (per learner and character). The server marks each group itself. What was typed is not
+      kept, only the marks: accuracy per character and per lesson comes from these.
+- [x] Copy mode counts toward the day's minutes; thinking over one group counts up to 90 seconds.
+- [x] Open to visitors, marked in their browser and not recorded.
 
 Done when: a round can be finished on a phone and its score is still there tomorrow.
 

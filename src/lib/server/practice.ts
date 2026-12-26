@@ -6,6 +6,8 @@ import { tally, week, type Day, type Tally, type WeekDay } from '../streaks.ts';
 import { goalOf } from './account.ts';
 import { all, atomic, get, run } from './db.ts';
 
+/** Time in Copy mode is kept beside the four courses under this name. */
+export const COPY = 'copy';
 /** A report can be late (a sleeping phone), but one report never credits more than this. */
 export const MOST_PER_REPORT = 600;
 /** Seconds allowed on top of the time that passed, for a slow network. */
@@ -27,7 +29,7 @@ const secondsOn = (userId: number, day: string) =>
  * report names no lesson.
  */
 export function report(userId: number, today: string, given: Report): { id: number; today: number } | undefined {
-	if (typeof given.course !== 'string' || !course(given.course) || typeof given.lesson !== 'number' || !lesson(given.lesson)) return undefined;
+	if (typeof given.course !== 'string' || !(course(given.course) || given.course === COPY) || typeof given.lesson !== 'number' || !lesson(given.lesson)) return undefined;
 	const now = new Date();
 	const claimed = typeof given.seconds === 'number' && given.seconds > 0 ? given.seconds : 0;
 

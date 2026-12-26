@@ -53,6 +53,67 @@ function whiteNoise(ac: AudioContext): AudioBufferSourceNode {
 	return source;
 }
 
+/** Schedules `text` as morse from `start` on the audio clock. Returns how long it lasts. */
+function key(ac: AudioContext, out: AudioNode, text: string, s: Sound, start: number): number {
+	const { tones, duration } = keying(text, CODE, s);
+	const share = Math.min(Math.max(s.noise, 0), 100) / 100;
+	const tone = ac.createOscillator();
+	tone.frequency.value = s.frequency;
+	const gate = ac.createGain();
+	gate.gain.value = 0;
+	tone.connect(gate).connect(out);
+	const level = TONE * (1 - share);
+	for (const t of tones) {
+		const ramp = Math.min(RAMP, t.duration / 3);
+		const on = start + t.start;
+		const off = on + t.duration;
+		gate.gain.setValueAtTime(0, on);
+		gate.gain.linearRampToValueAtTime(level, on + ramp);
+		gate.gain.setValueAtTime(level, off - ramp);
+		gate.gain.linearRampToValueAtTime(0, off);
+	}
+	tone.start(start);
+	tone.stop(start + duration);
+	return duration;
+}
+
+/**
+ * Plays `text` once, for Copy mode, with the noise floor under it. `done` settles when the last
+ * tone has sounded or `stop` was called. Must first be called from a tap or key press.
+ */
+export function once(text: string, s: Sound): { done: Promise<void>; stop: () => void } {
+	const ac = (context ??= new AudioContext());
+	void ac.resume();
+	const bus = ac.createGain();
+	bus.connect(ac.destination);
+	const share = Math.min(Math.max(s.noise, 0), 100) / 100;
+	const hiss = ac.createGain();
+	hiss.gain.value = share * 0.35;
+	hiss.connect(bus);
+	const noise = whiteNoise(ac);
+	noise.connect(hiss);
+	noise.start();
+
+	// The silence after the last character belongs to the timing, not to the wait.
+	const duration = key(ac, bus, text.trimEnd(), s, ac.currentTime + 0.25);
+	let finish!: () => void;
+	const done = new Promise<void>((resolve) => (finish = resolve));
+	let over = false;
+	const stop = () => {
+		if (over) return;
+		over = true;
+		clearTimeout(timer);
+		bus.gain.setTargetAtTime(0, ac.currentTime, 0.01);
+		setTimeout(() => {
+			noise.stop();
+			bus.disconnect();
+		}, 150);
+		finish();
+	};
+	const timer = setTimeout(stop, (0.25 + duration) * 1000 + 50);
+	return { done, stop };
+}
+
 /**
  * Plays a course over a lesson's characters until the returned function is called. Must be
  * called from a tap or key press: browsers only let sound start from one. `sound` is read
@@ -90,25 +151,8 @@ export function play(course: CourseId, chars: string, sound: () => Sound): () =>
 				const step = all.next().value;
 
 				if (step.kind === 'morse') {
-					const { tones, duration } = keying(step.text, CODE, s);
 					const start = now();
-					const tone = ac.createOscillator();
-					tone.frequency.value = s.frequency;
-					const key = ac.createGain();
-					key.gain.value = 0;
-					tone.connect(key).connect(bus);
-					const level = TONE * (1 - share);
-					for (const t of tones) {
-						const ramp = Math.min(RAMP, t.duration / 3);
-						const on = start + t.start;
-						const off = on + t.duration;
-						key.gain.setValueAtTime(0, on);
-						key.gain.linearRampToValueAtTime(level, on + ramp);
-						key.gain.setValueAtTime(level, off - ramp);
-						key.gain.linearRampToValueAtTime(0, off);
-					}
-					tone.start(start);
-					tone.stop(start + duration);
+					const duration = key(ac, bus, step.text, s, start);
 					cursor = start + duration;
 					lastMorse = duration;
 				} else if (step.kind === 'voice') {

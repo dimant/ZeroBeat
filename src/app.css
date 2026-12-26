@@ -154,3 +154,10 @@ form.who button{background:none;color:var(--onshell);font-weight:600;font-size:1
 .zone .links{margin-top:12px}
 /* Until the Lately notes exist, Today and This week share the row. */
 @media(min-width:1100px){.practice .today,.practice .weekly{grid-column:span 3}}
+
+.typed{display:block;width:100%;max-width:360px;height:64px;margin-top:10px;border:1.5px solid var(--ink);border-radius:2px;background:#f8f5ee;padding:0 14px;font:700 30px/1 "Old Standard TT",Georgia,serif;letter-spacing:.35em;text-transform:uppercase;color:var(--ink)}
+.typed:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+button.tl{background:none;font:inherit;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px}
+.copy .btn.solid{margin-top:16px}
+.live{display:contents}
+.copy button.tl{font-size:14px;margin-top:6px;align-self:flex-start}

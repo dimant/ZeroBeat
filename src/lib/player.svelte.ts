@@ -19,8 +19,10 @@ let beat: ReturnType<typeof setInterval> | undefined;
 let tracked = false;
 let session: number | undefined;
 let mark = 0; // the audio clock at the last report
-let owed = 0; // seconds a failed report could not deliver
+let owed = 0; // seconds not yet credited: the fraction of the last report, or a report that failed
 let queue: Promise<void> = Promise.resolve();
+let what: { course: string; lesson: number } = { course: 'beginner', lesson: 1 };
+let copying = false;
 
 /** Whether somebody is signed in: only then is practice recorded. */
 export function track(on: boolean) {
@@ -28,13 +30,16 @@ export function track(on: boolean) {
 }
 
 /** Reports the sound played since the last report. `last` closes the stretch of practice. */
-function tell(opening: boolean, last = false) {
+function tell(opening: boolean, last = false, most = Infinity) {
 	if (!tracked) return;
 	const at = audioTime();
-	const seconds = opening ? 0 : Math.max(0, at - mark) + owed;
+	// Whole seconds are reported; the fraction waits for the next report, so nothing is lost.
+	const heard = opening ? owed : Math.min(Math.max(0, at - mark), most) + owed;
+	const seconds = opening ? 0 : Math.floor(heard);
 	mark = at;
-	owed = 0;
-	const { course, lesson: number, sound } = settings;
+	owed = heard - seconds;
+	const { course, lesson: number } = what;
+	const { sound } = settings;
 	// One at a time and in order: the id a report goes under comes from the one before.
 	queue = queue.then(async () => {
 		try {
@@ -60,6 +65,29 @@ function tell(opening: boolean, last = false) {
 /** For when the page is hidden or closed: the phone may not give it another chance. */
 export function flush() {
 	if (player.playing) tell(false);
+	else if (copying) tell(false, false, MOST_PER_GROUP);
+}
+
+// Copy mode counts toward the day too. Time spent thinking over one group counts up to a limit.
+const MOST_PER_GROUP = 90;
+
+export function copyBegin(number: number) {
+	halt();
+	copyEnd();
+	what = { course: 'copy', lesson: number };
+	copying = true;
+	tell(true);
+}
+
+/** After each group. */
+export function copyBeat() {
+	if (copying && audioTime() - mark >= 10) tell(false, false, MOST_PER_GROUP);
+}
+
+export function copyEnd() {
+	if (!copying) return;
+	tell(false, true, MOST_PER_GROUP);
+	copying = false;
 }
 
 // ---- playing ----
@@ -78,6 +106,8 @@ export function start(courseId: CourseId, number: number) {
 	const chosen = lesson(number);
 	if (!chosen) return;
 	halt();
+	copyEnd();
+	what = { course: courseId, lesson: number };
 	settings.course = courseId;
 	settings.lesson = number;
 	keep();

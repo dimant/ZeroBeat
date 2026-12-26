@@ -54,7 +54,7 @@
 					<small class="num">{shown().sound.wpm} wpm, spaced at {shown().sound.farnsworth} · {shown().sound.frequency} Hz</small>
 				</p>
 			</div>
-			<div class="links"><a class="btn" href="/lessons/{at.id}">Change lesson</a><a class="btn" href="/settings">Change speed</a></div>
+			<div class="links"><a class="btn" href="/lessons/{at.id}">Change lesson</a><a class="btn" href="/copy">Copy mode</a></div>
 		</div>
 	</section>
 	{#if p}

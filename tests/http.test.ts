@@ -97,7 +97,8 @@ describe('an account', () => {
 			/** Submits a form the way a browser without JavaScript does. */
 			post: (path: string, fields: Record<string, string> = {}, from = origin) =>
 				send(path, { method: 'POST', body: new URLSearchParams(fields), headers: { origin: from, 'content-type': 'application/x-www-form-urlencoded' } }),
-			json: (path: string, body: unknown) => send(path, { method: 'POST', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
+			/** As `fetch` in the page does: it does not ask for a page. */
+			json: (path: string, body: unknown) => send(path, { method: 'POST', body: JSON.stringify(body), headers: { origin, accept: '*/*', 'content-type': 'application/json' } }),
 			put: (path: string, body: unknown) => send(path, { method: 'PUT', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
 			get cookie() {
 				return cookie;
@@ -200,6 +201,20 @@ describe('an account', () => {
 		expect(home).toContain('day streak');
 		expect(db.get<{ n: number }>("select count(*) as n from practice_days where user_id = (select id from users where username_key = 'ana')")!.n).toBe(0);
 		expect(await (await browser().get('/')).text()).not.toContain('day streak');
+	});
+
+	it('offers Copy mode to everybody and records it for somebody signed in', async () => {
+		expect(await (await browser().get('/copy')).text()).toContain('Nothing is recorded without an account.');
+		expect((await browser().json('/copy', { lesson: 1, sent: 'tean', typed: 'tean' })).status).toBe(401);
+
+		const ben = browser();
+		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		expect(await (await ben.get('/copy')).text()).toContain('counts toward today');
+		expect((await ben.json('/copy', { lesson: 1, sent: 'zzzz', typed: 'zzzz' })).status).toBe(400);
+		const round = await (await ben.json('/copy', { lesson: 1, wpm: 15, farnsworth: 5, sent: 'tean', typed: 'teax' })).json();
+		expect(round).toMatchObject({ groups: 1, chars: 4, correct: 3 });
+		expect(await (await ben.get('/lessons/beginner')).text()).toContain('Copy 75%');
+		expect(await (await browser().get('/lessons/beginner')).text()).not.toContain('Copy 75%');
 	});
 
 	it('changes the daily goal and the timezone from Settings', async () => {
