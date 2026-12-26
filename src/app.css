@@ -127,7 +127,7 @@ main.lessons .rows{grid-column:span 4}
 }
 
 /* ---- the app, beyond the mockups ---- */
-.tabs{grid-template-columns:repeat(3,1fr)}
+.tabs{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
 .rows button{display:grid;grid-template-columns:44px 1fr auto;column-gap:12px;align-items:center;padding:10px 14px 10px 10px;border-bottom:1px solid var(--line);min-height:64px;width:100%;text-align:left;background:none}
 .rows button:last-child{border:0}.rows button[aria-pressed=true]{background:var(--paper2)}.rows button[aria-pressed=true] strong{font-weight:700}
 .rows .st svg{width:22px;height:22px;color:var(--ink)}
@@ -152,8 +152,6 @@ form.who button{background:none;color:var(--onshell);font-weight:600;font-size:1
 .rows .st{display:flex;align-items:center;justify-content:flex-end;gap:12px}.rows .st b{white-space:nowrap}
 .save{display:flex;align-items:center;gap:14px;margin-top:16px;font-size:14px;color:var(--mute)}.save .btn{width:auto;min-width:120px;margin:0}
 .zone .links{margin-top:12px}
-/* Until the Lately notes exist, Today and This week share the row. */
-@media(min-width:1100px){.practice .today,.practice .weekly{grid-column:span 3}}
 
 .typed{display:block;width:100%;max-width:360px;height:64px;margin-top:10px;border:1.5px solid var(--ink);border-radius:2px;background:#f8f5ee;padding:0 14px;font:700 30px/1 "Old Standard TT",Georgia,serif;letter-spacing:.35em;text-transform:uppercase;color:var(--ink)}
 .typed:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
@@ -161,3 +159,9 @@ button.tl{background:none;font:inherit;color:var(--ink);font-weight:600;text-dec
 .copy .btn.solid{margin-top:16px}
 .live{display:contents}
 .copy button.tl{font-size:14px;margin-top:6px;align-self:flex-start}
+
+.facts.plain{margin-top:6px;border:0;padding-top:6px}.facts b.small{font-size:26px;line-height:38px}
+ul.grid40{list-style:none;padding:0}.grid40 li{aspect-ratio:1;border-radius:2px;display:grid;place-items:center;font:700 19px/1 "Old Standard TT",Georgia,serif;text-transform:uppercase;position:relative}
+.h3 a.tl{font-size:13px;font-weight:600}
+.said{display:contents}.said .note{grid-column:1/-1}
+.grid40 .sr{text-transform:none}

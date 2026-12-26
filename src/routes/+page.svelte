@@ -6,6 +6,7 @@
 	import Code from '#lib/Code.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import { LESSONS, course, lesson } from '#lib/morse/lessons.ts';
+	import { afterListening } from '#lib/lately.ts';
 	import { clockTime, isPlaying, player, toggle } from '#lib/player.svelte.ts';
 	import { shown } from '#lib/settings.svelte.ts';
 
@@ -13,6 +14,14 @@
 
 	// Today: what the server said last while a lesson plays, otherwise what the page was given.
 	const p = $derived(data.practice);
+
+	// What is said after stopping: the minutes just heard against the day.
+	const said = $derived.by(() => {
+		const stopped = player.stopped;
+		if (!stopped || player.playing) return undefined;
+		const title = lesson(stopped.lesson)?.title ?? '';
+		return afterListening(title, stopped.seconds, p ? { todaySeconds: seconds, goal: p.goal, streak: p.streak } : undefined);
+	});
 	const seconds = $derived(player.today ?? data.practice?.today ?? 0);
 	const minutes = $derived(Math.floor(seconds / 60));
 
@@ -57,6 +66,7 @@
 			<div class="links"><a class="btn" href="/lessons/{at.id}">Change lesson</a><a class="btn" href="/copy">Copy mode</a></div>
 		</div>
 	</section>
+	<div class="said" aria-live="polite">{#if said}<p class="sheet pad note"><b>{said}</b></p>{/if}</div>
 	{#if p}
 		<section class="sheet pad today">
 			<h2 class="h3">Today <span class="num">{minutes} of {p.goal} minutes</span></h2>
@@ -76,6 +86,14 @@
 					</div>
 				{/each}
 			</div>
+		</section>
+		<section class="sheet pad lately">
+			<h2 class="h3">Lately <a class="tl" href="/progress">Progress</a></h2>
+			{#if p.lately.length}
+				<div class="notes short">{#each p.lately as n (n.day + n.text)}<p><time datetime={n.day}>{n.when}</time>{n.text}</p>{/each}</div>
+			{:else}
+				<p class="hint">Nothing yet. What you practise shows up here.</p>
+			{/if}
 		</section>
 		{#if device && device !== data.account?.timezone && kept !== `${device}|${data.account?.timezone}`}
 			<form class="sheet pad note zone" method="post" action="/settings?/practice" {@attach enhanced()}>

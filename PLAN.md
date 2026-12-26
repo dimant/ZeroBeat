@@ -104,13 +104,18 @@ Done when: a round can be finished on a phone and its score is still there tomor
 
 ## Phase 5 · Encouragement
 
-- [ ] The session summary after stopping.
-- [ ] Progress: the last five weeks, accuracy per character, "Lately".
-- [ ] `lately.ts`: the notes, as plain statements of what happened (goal met, streak lengths,
-      a lesson's accuracy passing a mark, the character missed most). No praise for small
-      things, nothing about days missed.
+- [x] What is said after stopping a lesson, on Practice: the minutes heard against the day's
+      goal. A line on the page, not the separate summary screen of the mockup. Copy mode ends
+      on its own summary.
+- [x] Progress (a fourth tab, for accounts): the last five weeks, how well each of the 38
+      characters is copied, "Lately". The two newest notes are on Practice too.
+- [x] `lately.ts`: the notes, as plain statements of what happened (today against the goal,
+      streak lengths, a lesson's Copy mode accuracy and when it went up, a lesson passing 90%,
+      the character missed most). No praise for small things, nothing about days missed.
+- [ ] Not done: which character a missed one is "usually heard as" (the mockup's "C, usually
+      heard as K"). What was typed is not kept, so it cannot be said yet.
 
-Done when: every sentence the app can say has a test that produces it.
+Done when: every sentence the app can say has a test that produces it. `lately.test.ts` does.
 
 ## Phase 6 · Finish
 

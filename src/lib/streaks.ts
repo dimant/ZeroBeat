@@ -47,8 +47,8 @@ export function week(days: Day[], today: string): WeekDay[] {
 	});
 }
 
-/** 4210 seconds → "1 h 10 min"; under an hour, "42 min". */
-export function duration(seconds: number): string {
+/** 4210 seconds → "1 h 10 min"; under an hour, "42 min". `short` leaves the last unit off: "1 h 10". */
+export function duration(seconds: number, short = false): string {
 	const minutes = Math.floor(seconds / 60);
-	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')} min`;
+	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}${short ? '' : ' min'}`;
 }

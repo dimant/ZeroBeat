@@ -6,13 +6,17 @@ import { lesson, type CourseId } from './morse/lessons.ts';
 import { keep, settings } from './settings.svelte.ts';
 
 /** `today` is the seconds practised today as the server last said, or null before it has. */
-export const player = $state<{ playing: boolean; seconds: number; today: number | null }>({ playing: false, seconds: 0, today: null });
+/** The lesson that was stopped last, and how long it had played. */
+export type Stopped = { course: string; lesson: number; seconds: number };
+
+export const player = $state<{ playing: boolean; seconds: number; today: number | null; stopped: Stopped | null }>({ playing: false, seconds: 0, today: null, stopped: null });
 
 const REPORT_EVERY = 15_000;
 
 let stop: (() => void) | undefined;
 let clock: ReturnType<typeof setInterval> | undefined;
 let beat: ReturnType<typeof setInterval> | undefined;
+let began = 0;
 
 // ---- telling the server ----
 
@@ -93,7 +97,10 @@ export function copyEnd() {
 // ---- playing ----
 
 export function halt() {
-	if (player.playing) tell(false, true);
+	if (player.playing) {
+		tell(false, true);
+		player.stopped = { ...what, seconds: Math.round((Date.now() - began) / 1000) };
+	}
 	stop?.();
 	stop = undefined;
 	clearInterval(clock);
@@ -112,8 +119,9 @@ export function start(courseId: CourseId, number: number) {
 	settings.lesson = number;
 	keep();
 	stop = play(courseId, chosen.chars, () => settings.sound);
-	const began = Date.now();
+	began = Date.now();
 	player.seconds = 0;
+	player.stopped = null;
 	player.playing = true;
 	clock = setInterval(() => (player.seconds = Math.floor((Date.now() - began) / 1000)), 500);
 	tell(true);

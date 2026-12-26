@@ -164,3 +164,28 @@ describe('the timezone', () => {
 		account.setTimezone(ana, 'UTC');
 	});
 });
+
+describe('progress', () => {
+	it('gathers the weeks, the characters and the notes of one learner', async () => {
+		const copy = await import('./copy.ts');
+		listen(ana, 600);
+		let id: number | undefined;
+		for (let i = 0; i < 5; i++) id = copy.answer(ana, TODAY, { id, lesson: 1, wpm: 15, farnsworth: 5, sent: 'tean', typed: 'teax' })!.id;
+
+		const got = practice.progress(ana, TODAY);
+		expect(practice.TAUGHT).toHaveLength(38);
+		expect(got.chars.map((c) => c.char).slice(0, 6).join('')).toBe('teanoi');
+		expect(got.chars.find((c) => c.char === 't')).toEqual({ char: 't', level: 4, heard: 5, correct: 5 });
+		expect(got.chars.find((c) => c.char === 'n')).toMatchObject({ level: 1, heard: 5, correct: 0 });
+		expect(got.chars.find((c) => c.char === 'z')).toMatchObject({ level: 0, heard: 0 });
+		expect(got.copied).toBe(4);
+		expect(got.calendar.find((c) => c.day === TODAY)!.state).toBe('done');
+		expect(got.calendarText).toBe('The last five weeks: 1 day met the goal, 0 days had some practice.');
+		expect(practice.summary(ana, TODAY).lately.map((n) => n.text)).toEqual(['10 minutes. Today’s goal is reached.', 'Copy mode on Telegraph Boy: 75%.']);
+
+		expect(practice.progress(ben, TODAY)).toMatchObject({ copied: 0, weakest: null });
+		expect(practice.summary(ben, TODAY).lately).toEqual([]);
+		db.run('delete from copy_rounds');
+		db.run('delete from copy_chars');
+	});
+});

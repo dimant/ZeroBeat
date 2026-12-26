@@ -52,5 +52,6 @@ describe('the week', () => {
 });
 
 it('writes a length of time plainly', () => {
-	expect([0, 59, 60, 3599, 3600, 4210, 81600].map(duration)).toEqual(['0 min', '0 min', '1 min', '59 min', '1 h 00 min', '1 h 10 min', '22 h 40 min']);
+	expect([0, 59, 60, 3599, 3600, 4210, 81600].map((s) => duration(s))).toEqual(['0 min', '0 min', '1 min', '59 min', '1 h 00 min', '1 h 10 min', '22 h 40 min']);
+	expect([59, 4210].map((s) => duration(s, true))).toEqual(['0 min', '1 h 10']);
 });

@@ -52,5 +52,6 @@
 <nav class="tabs" aria-label="Main">
 	<a href="/" aria-current={current('/')}><Icon name="practice" /><span>Practice</span></a>
 	<a href="/lessons" aria-current={current('/lessons')}><Icon name="lessons" /><span>Lessons</span></a>
+	{#if data.account}<a href="/progress" aria-current={current('/progress')}><Icon name="progress" /><span>Progress</span></a>{/if}
 	<a href="/settings" aria-current={current('/settings')}><Icon name="settings" /><span>Settings</span></a>
 </nav>

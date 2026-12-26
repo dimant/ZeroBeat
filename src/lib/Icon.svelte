@@ -7,6 +7,7 @@
 		practice: 'M4 14v-3a8 8 0 0 1 16 0v3M4 14h3v6H4zM17 14h3v6h-3z',
 		lessons: 'M5 6h14M5 12h14M5 18h9',
 		settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M17 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+		progress: 'M5 20V11M12 20V4M19 20v-6',
 		back: 'M14 6l-6 6 6 6'
 	};
 	const FILLED = ['logo', 'play', 'stop'];

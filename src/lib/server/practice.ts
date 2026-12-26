@@ -2,6 +2,8 @@
 // decides how much of that to believe. Every query names the user id.
 import { course, lesson } from '../morse/lessons.ts';
 import { LIMITS } from '../settings.ts';
+import { calendar, calendarText, lately, level, weakest, type Copied, type Note } from '../lately.ts';
+import { LESSONS, lesson as lessonOf } from '../morse/lessons.ts';
 import { tally, week, type Day, type Tally, type WeekDay } from '../streaks.ts';
 import { goalOf } from './account.ts';
 import { all, atomic, get, run } from './db.ts';
@@ -71,12 +73,43 @@ export function report(userId: number, today: string, given: Report): { id: numb
 
 const daysOf = (userId: number) => all<Day>('select day, seconds, goal from practice_days where user_id = ? order by day', userId);
 
-export type Summary = Tally & { today: number; goal: number; week: WeekDay[] };
+export type Summary = Tally & { today: number; goal: number; week: WeekDay[]; lately: Note[] };
 
 /** What the Practice page shows: today against the goal, the streak, and the week. */
 export function summary(userId: number, today: string): Summary {
 	const days = daysOf(userId);
-	return { ...tally(days, today), today: days.find((d) => d.day === today)?.seconds ?? 0, goal: goalOf(userId), week: week(days, today) };
+	return {
+		...tally(days, today),
+		today: days.find((d) => d.day === today)?.seconds ?? 0,
+		goal: goalOf(userId),
+		week: week(days, today),
+		lately: lately(days, copiedOf(userId), today)
+	};
+}
+
+/** Copy mode per lesson and day, for the notes. */
+function copiedOf(userId: number): Copied[] {
+	return all<{ day: string; lesson: number; chars: number; correct: number }>(
+		'select day, lesson, sum(chars) as chars, sum(correct) as correct from copy_rounds where user_id = ? group by day, lesson order by day, lesson',
+		userId
+	).map((r) => ({ ...r, title: lessonOf(r.lesson)?.title ?? `Lesson ${r.lesson}` }));
+}
+
+/** Every character the lessons teach, in the order they are taught. */
+export const TAUGHT = [...new Set(LESSONS.flatMap((l) => [...l.chars]))];
+
+/** What the Progress page shows beyond the summary: five weeks, and how well each character is copied. */
+export function progress(userId: number, today: string) {
+	const cal = calendar(daysOf(userId), today);
+	const scores = all<{ char: string; heard: number; correct: number }>('select char, heard, correct from copy_chars where user_id = ?', userId);
+	const byChar = new Map(scores.map((c) => [c.char, c]));
+	return {
+		calendar: cal,
+		calendarText: calendarText(cal),
+		chars: TAUGHT.map((char) => ({ char, level: level(byChar.get(char)), heard: byChar.get(char)?.heard ?? 0, correct: byChar.get(char)?.correct ?? 0 })),
+		copied: scores.filter((c) => c.heard > 0).length,
+		weakest: weakest(scores) ?? null
+	};
 }
 
 /** Seconds spent on each lesson of a course, by lesson number. */

@@ -217,6 +217,27 @@ describe('an account', () => {
 		expect(await (await browser().get('/lessons/beginner')).text()).not.toContain('Copy 75%');
 	});
 
+	it('shows Progress to the account it belongs to, and sends a visitor to sign in', async () => {
+		const visitor = await browser().get('/progress');
+		expect(visitor.status).toBe(303);
+		expect(visitor.headers.get('location')).toBe('/signin?next=/progress');
+		expect(await (await browser().get('/')).text()).not.toContain('href="/progress"');
+
+		const ben = browser();
+		const signedIn = await ben.post('/signin?next=/progress', { username: 'ben', password: PASSWORD });
+		expect(signedIn.headers.get('location')).toBe('/progress');
+		const page = await (await ben.get('/progress')).text();
+		expect(page).toContain('1 of 38 copied'.replace('1', '4')); // t, e, a and n from the round above
+		expect(page).toContain('The last five weeks: 0 days met the goal, 0 days had some practice.');
+		expect(page).toContain('T: 1 of 1 copied');
+		expect(page).toContain('Z: not yet copied');
+		expect(await (await ben.get('/')).text()).toContain('href="/progress"');
+
+		const ana = browser();
+		await ana.post('/signin', { username: 'ana', password: PASSWORD });
+		expect(await (await ana.get('/progress')).text()).toContain('0 of 38 copied');
+	});
+
 	it('changes the daily goal and the timezone from Settings', async () => {
 		const ben = browser();
 		await ben.post('/signin', { username: 'ben', password: PASSWORD });
