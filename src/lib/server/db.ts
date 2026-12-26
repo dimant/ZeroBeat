@@ -1,0 +1,81 @@
+// The database: one SQLite file, opened when this module loads. ZEROBEAT_DATA names its folder.
+//
+// All SQL lives in this folder and is kept plain; usernames are looked up through a stored
+// lowercase copy, timestamps are UTC ISO strings and days are YYYY-MM-DD strings.
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+
+export const dataDir = process.env.ZEROBEAT_DATA ?? 'data';
+mkdirSync(dataDir, { recursive: true });
+
+export const db = new DatabaseSync(join(dataDir, 'zerobeat.db'));
+db.exec('pragma journal_mode = wal; pragma foreign_keys = on;');
+
+// The app owns its schema. Each entry runs once, in order; `pragma user_version` remembers how
+// far a database has got. Never edit an entry that has been released: add one.
+const MIGRATIONS = [
+	`create table users (
+		id integer primary key,
+		username text not null,              -- as typed; shown everywhere
+		username_key text not null unique,   -- lowercase; lookups and uniqueness go through this
+		password_hash text not null,
+		timezone text not null default 'UTC', -- IANA name; decides when the day rolls over
+		joined_on text not null,             -- date
+		last_seen_on text,                   -- date
+		is_admin integer not null default 0,
+		is_locked integer not null default 0,
+		daily_goal integer not null default 10, -- minutes
+		settings text                        -- JSON: sound settings and the lesson they were on
+	);
+	-- A signed-in browser. Deleting the row signs it out.
+	create table sessions (
+		token_hash text primary key,
+		user_id integer not null references users (id) on delete cascade,
+		created_at text not null,
+		expires_at text not null
+	);
+	-- A one-time link to the Join page.
+	create table invites (
+		id integer primary key,
+		kind text not null,                  -- invite | reset | admin
+		token_hash text not null unique,
+		note text,
+		user_id integer references users (id) on delete cascade, -- reset: whose password
+		created_at text not null,
+		expires_at text not null,
+		used_at text
+	);`
+];
+
+const version = () => (db.prepare('pragma user_version').get() as { user_version: number }).user_version;
+for (let v = version(); v < MIGRATIONS.length; v++) {
+	db.exec(`begin; ${MIGRATIONS[v]}; pragma user_version = ${v + 1}; commit;`);
+}
+
+// node:sqlite returns objects without a prototype, which SvelteKit refuses to send to the page.
+export function all<T>(sql: string, ...params: SQLInputValue[]): T[] {
+	return db.prepare(sql).all(...params).map((r) => ({ ...r })) as T[];
+}
+
+export function get<T>(sql: string, ...params: SQLInputValue[]): T | undefined {
+	const row = db.prepare(sql).get(...params);
+	return row ? ({ ...row } as T) : undefined;
+}
+
+export function run(sql: string, ...params: SQLInputValue[]) {
+	return db.prepare(sql).run(...params);
+}
+
+/** Runs `work` so that either all of its changes are saved or none. */
+export function atomic<T>(work: () => T): T {
+	db.exec('begin immediate');
+	try {
+		const result = work();
+		db.exec('commit');
+		return result;
+	} catch (error) {
+		db.exec('rollback');
+		throw error;
+	}
+}

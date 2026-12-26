@@ -1,6 +1,10 @@
 <script lang="ts">
-	import { DEFAULTS, LIMITS, keep, settings } from '#lib/settings.svelte.ts';
+	import { keep, settings } from '#lib/settings.svelte.ts';
+	import { DEFAULTS, LIMITS } from '#lib/settings.ts';
+	import type { PageProps } from './$types';
 	import type { Sound } from '#lib/audio/player.ts';
+
+	let { data }: PageProps = $props();
 
 	const FIELDS: { name: keyof Sound; label: string; help: string; slider?: (value: number) => string }[] = [
 		{ name: 'wpm', label: 'Words per minute', help: 'Start with the speed you want to reach. Resist lowering it if you cannot copy every character.' },
@@ -38,7 +42,7 @@
 				<small>{f.help}</small>
 			</div>
 		{/each}
-		<p class="hint">Kept in this browser. A change is heard within a few seconds if a lesson is playing.</p>
+		<p class="hint">{data.account ? 'Kept with your account.' : 'Kept in this browser.'} A change is heard within a few seconds if a lesson is playing.</p>
 	</section>
 	<section class="sheet pad">
 		<h2 class="h3">About</h2>

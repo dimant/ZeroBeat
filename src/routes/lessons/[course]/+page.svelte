@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Photo from '#lib/Photo.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import { LESSONS } from '#lib/morse/lessons.ts';
 	import { isPlaying, toggle } from '#lib/player.svelte.ts';
@@ -13,7 +14,7 @@
 <main class="lessons">
 	<h1 class="crumb"><a href="/lessons" aria-label="Back to courses"><Icon name="back" /></a>{c.title}</h1>
 	<div class="side wide">
-		<section class="sheet course"><img class="photo" src="/img/{c.photo}.png" alt={c.alt} width="960" height="540" /><p>{c.summary}</p><p class="state">Tap a lesson to play it, tap again to stop.</p></section>
+		<section class="sheet course"><Photo name={c.photo} alt={c.alt} /><p>{c.summary}</p><p class="state">Tap a lesson to play it, tap again to stop.</p></section>
 	</div>
 	<div class="sheet rows">
 		{#each LESSONS as l (l.number)}

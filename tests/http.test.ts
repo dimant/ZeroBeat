@@ -1,12 +1,17 @@
 // The built app, started as it runs in production and asked over HTTP. `pnpm test` builds first.
 import { spawn, type ChildProcess } from 'node:child_process';
+import { mkdtempSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SPOKEN } from '../src/lib/morse/code.ts';
 import { COURSES } from '../src/lib/morse/lessons.ts';
 
 let server: ChildProcess;
 let origin: string;
+let auth: typeof import('../src/lib/server/auth.ts');
+let db: typeof import('../src/lib/server/db.ts');
 
 const freePort = () =>
 	new Promise<number>((resolve) => {
@@ -19,6 +24,11 @@ const freePort = () =>
 beforeAll(async () => {
 	const port = await freePort();
 	origin = `http://localhost:${port}`;
+	// This process opens the same database, to make links and look at what was stored.
+	process.env.ZEROBEAT_DATA = mkdtempSync(join(tmpdir(), 'zerobeat-http-'));
+	process.env.ZEROBEAT_URL = origin;
+	auth = await import('../src/lib/server/auth.ts');
+	db = await import('../src/lib/server/db.ts');
 	server = spawn('node', ['build'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin }, stdio: 'ignore' });
 	for (let i = 0; i < 100; i++) {
 		if (await fetch(`${origin}/healthz`).then((r) => r.ok, () => false)) return;
@@ -51,8 +61,8 @@ describe('a visitor', () => {
 
 describe('what the pages load', () => {
 	it('is all served by the app: every voice clip, photograph and font', async () => {
-		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.wav`), ...COURSES.map((c) => `/img/${c.photo}.png`), '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
-		expect(files).toHaveLength(48);
+		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.wav`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`]), '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
+		expect(files).toHaveLength(52);
 		for (const file of files) expect((await get(file)).status, file).toBe(200);
 	});
 	it('names no other site', async () => {
@@ -66,5 +76,123 @@ describe('what the pages load', () => {
 		expect(headers.get('x-frame-options')).toBe('DENY');
 		expect(headers.get('x-content-type-options')).toBe('nosniff');
 		expect(headers.get('referrer-policy')).toBe('same-origin');
+	});
+});
+
+describe('an account', () => {
+	const PASSWORD = 'correct horse battery';
+
+	/** A browser: keeps the session cookie and does not follow redirects. */
+	function browser() {
+		let cookie = '';
+		const send = async (path: string, init: RequestInit = {}) => {
+			const response = await fetch(origin + path, { redirect: 'manual', ...init, headers: { cookie, accept: 'text/html', ...init.headers } });
+			for (const set of response.headers.getSetCookie()) {
+				if (set.startsWith('session=')) cookie = set.includes('Max-Age=0') || set.startsWith('session=;') ? '' : set.split(';')[0];
+			}
+			return response;
+		};
+		return {
+			get: (path: string) => send(path),
+			/** Submits a form the way a browser without JavaScript does. */
+			post: (path: string, fields: Record<string, string> = {}, from = origin) =>
+				send(path, { method: 'POST', body: new URLSearchParams(fields), headers: { origin: from, 'content-type': 'application/x-www-form-urlencoded' } }),
+			put: (path: string, body: unknown) => send(path, { method: 'PUT', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
+			get cookie() {
+				return cookie;
+			}
+		};
+	}
+	const invite = () => auth.linkUrl(auth.createLink('invite')).replace(origin, '');
+	const stored = (username: string) => db.get<{ settings: string | null; daily_goal: number; timezone: string }>('select * from users where username_key = ?', username)!;
+
+	it('is made from an invite link, with the goal chosen and what the browser kept as a visitor', async () => {
+		const b = browser();
+		const link = invite();
+		expect(await (await b.get(link)).text()).toContain('Make your account');
+
+		const kept = JSON.stringify({ sound: { wpm: 24, farnsworth: 9, frequency: 650, groupSize: 4, noise: 10 }, course: 'advanced', lesson: 3 });
+		const joined = await b.post(link, { username: 'ana', password: PASSWORD, timezone: 'Europe/Sofia', goal: '15', kept });
+		expect(joined.status).toBe(303);
+		expect(joined.headers.get('location')).toBe('/');
+		expect(b.cookie).toMatch(/^session=/);
+
+		expect(stored('ana')).toMatchObject({ daily_goal: 15, timezone: 'Europe/Sofia' });
+		expect(JSON.parse(stored('ana').settings!)).toEqual(JSON.parse(kept));
+		const home = await (await b.get('/')).text();
+		expect(home).toContain('Signed in as ana');
+		expect(home).toContain('Sign out');
+
+		// The link is spent.
+		expect(await (await browser().get(link)).text()).toContain('This link no longer works');
+		expect((await browser().post(link, { username: 'eve', password: PASSWORD })).status).toBe(410);
+	});
+
+	it('does not choke on rubbish kept by the browser', async () => {
+		for (const [name, kept] of [['rubbish1', 'not json'], ['rubbish2', '{"sound":'], ['rubbish3', '[1,2]']]) {
+			const joined = await browser().post(invite(), { username: name, password: PASSWORD, kept, goal: '999' });
+			expect(joined.status, kept).toBe(303);
+			expect(stored(name).daily_goal).toBe(10);
+		}
+	});
+
+	it('says what is wrong with a username or password without using up the link', async () => {
+		const b = browser();
+		const link = invite();
+		const short = await b.post(link, { username: 'ben', password: 'short' });
+		expect(short.status).toBe(400);
+		expect(await short.text()).toContain('too short');
+		const taken = await b.post(link, { username: 'ANA', password: PASSWORD });
+		expect(await taken.text()).toContain('That username is taken.');
+		expect((await b.post(link, { username: 'ben', password: PASSWORD })).status).toBe(303);
+	});
+
+	it('signs in on a second device and finds the same settings there', async () => {
+		const phone = browser();
+		expect((await phone.post('/signin', { username: 'ana', password: 'wrong password!' })).status).toBe(400);
+		expect((await phone.post('/signin', { username: 'ana', password: PASSWORD })).status).toBe(303);
+
+		const saved = await phone.put('/settings', { sound: { wpm: 30, farnsworth: 30, frequency: 5000, groupSize: 5, noise: 0 }, course: 'sending', lesson: 8 });
+		expect(saved.status).toBe(200);
+		expect((await saved.json()).sound).toMatchObject({ wpm: 30, frequency: 1000 });
+
+		const laptop = browser();
+		await laptop.post('/signin', { username: 'ana', password: PASSWORD });
+		const home = await (await laptop.get('/')).text();
+		expect(home).toContain('Lake Erie Swing'); // lesson 8
+		expect(home).toContain('30 wpm');
+	});
+
+	it('keeps one person’s settings from another, and from a visitor', async () => {
+		const ben = browser();
+		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		expect(await (await ben.get('/')).text()).toContain('Telegraph Boy');
+		await ben.put('/settings', { sound: { wpm: 12 }, course: 'beginner', lesson: 2 });
+		expect(JSON.parse(stored('ana').settings!).sound.wpm).toBe(30);
+
+		const visitor = browser();
+		expect((await visitor.put('/settings', { sound: { wpm: 40 } })).status).toBe(401);
+		expect(await (await visitor.get('/')).text()).not.toContain('Signed in as');
+		expect(JSON.parse(stored('ana').settings!).sound.wpm).toBe(30);
+	});
+
+	it('refuses a form sent from another site', async () => {
+		const b = browser();
+		expect((await b.post('/signin', { username: 'ana', password: PASSWORD }, 'https://evil.example')).status).toBe(403);
+		expect(b.cookie).toBe('');
+	});
+
+	it('signs out on the server, not only in the browser', async () => {
+		const b = browser();
+		await b.post('/signin', { username: 'ana', password: PASSWORD });
+		const cookie = b.cookie;
+		expect((await b.post('/signout')).status).toBe(303);
+		expect(b.cookie).toBe('');
+		const reused = await fetch(origin + '/', { headers: { cookie, accept: 'text/html' } });
+		expect(await reused.text()).not.toContain('Signed in as');
+	});
+
+	it('is never kept by anything in between', async () => {
+		expect((await get('/')).headers.get('cache-control')).toBe('private, no-store');
 	});
 });

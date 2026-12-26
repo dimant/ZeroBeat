@@ -9,7 +9,7 @@ body{min-height:100dvh;display:flex;flex-direction:column;font:16px/1.45 "Libre 
 a{color:inherit;text-decoration:none}button{font:inherit;cursor:pointer;border:0;color:inherit}svg{width:24px;height:24px;flex:none}
 .num{font-variant-numeric:tabular-nums lining-nums}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}.top :focus-visible,.shell :focus-visible{outline-color:var(--onshell)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;color:var(--onshell);width:100%;max-width:520px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 16px;min-height:56px;color:var(--onshell);width:100%;max-width:520px;margin:0 auto}
 .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:18px}.brand svg{width:26px;height:26px}
 .top a.who{font-size:14px;color:var(--onshell2);padding:10px 0}
 .top h1{font-size:18px;font-weight:600;display:flex;align-items:center;gap:6px}.top h1 a{display:grid;place-items:center;width:44px;height:44px;margin:-10px 0 -10px -12px}
@@ -106,7 +106,6 @@ main.courses{align-items:stretch}
 main.courses .course,main.progress>.sheet{grid-column:span 3}
 main.progress>.lately{grid-column:span 6}
 }
-@media(min-width:760px) and (max-width:1099px){.tabs{left:auto;right:16px;transform:none}.top a.who{display:none}}
 @media(min-width:1100px){
 .hero{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
 .hero .photo{min-height:440px;object-position:center}
@@ -138,3 +137,12 @@ main.lessons .rows{grid-column:span 4}
 @media(min-width:760px){.crumb{padding:0}main.lessons .rows{grid-column:span 6}}
 @media(min-width:1100px){main.lessons .side{display:grid}main.lessons .rows{grid-column:span 4}.now{display:block}main.lessons~.now{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.form h1{font-size:24px;line-height:1.2;font-weight:600}
+.problem{margin-top:14px;padding:10px 12px;border:1.5px solid var(--ink);border-radius:4px;font-size:15px;font-weight:600;background:#f8f5ee}
+.form .problem{color:var(--ink)}.hint.bad{color:var(--ink);font-weight:600}
+[aria-invalid=true]{border-width:3px!important}
+form.who{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--onshell2)}
+form.who button{background:none;color:var(--onshell);font-weight:600;font-size:14px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+/* Between phone and desktop the tabs sit at the right of the top bar, beside who is signed in. */
+@media(min-width:760px) and (max-width:1099px){.tabs{left:auto;right:124px;transform:none}form.who span{display:none}}

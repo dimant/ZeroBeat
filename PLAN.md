@@ -61,11 +61,14 @@ Done when: a visitor can pick a lesson and listen to it on a phone.
 
 ## Phase 2 · Accounts
 
-- [ ] `db.ts`, `auth.ts`, sign-in, join, sign-out and `pnpm admin-link`, copied from 100 Days:
-      invitations, usernames, scrypt, no email.
-- [ ] Signed-out visitors keep the trainer; everything else asks them to sign in.
-- [ ] Sound settings saved per user. A visitor's settings are offered to their new account.
-- [ ] HTTP tests: redirects, cookies, headers, one user cannot read another's rows.
+- [x] `db.ts`, `auth.ts`, sign-in, join, sign-out and `pnpm admin-link`, copied from 100 Days:
+      invitations, usernames, scrypt, no email. `pnpm invite-link` stands in for the admin page
+      until phase 6.
+- [x] Signed-out visitors keep the trainer; everything else asks them to sign in. (So far
+      "everything else" is saving settings, which answers 401.)
+- [x] Sound settings and the daily goal saved per user. What a visitor's browser kept goes
+      into their new account. The goal cannot be changed after joining yet (phase 3).
+- [x] HTTP tests: redirects, cookies, headers, one user cannot read another's rows.
 
 Done when: an invited person can join, sign in on two devices and find the same settings.
 
@@ -115,8 +118,9 @@ Done when: every sentence the app can say has a test that produces it.
 - [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
       the `zerobeat-mockups` stack removed.
 - [ ] `CLAUDE.md` and `README.md` for the project.
-- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the photographs and voice
-      clips converted to smaller formats (PNG and WAV for now, 4 MB in all).
+- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the voice clips converted to
+      a smaller format (WAV for now). The photographs are WebP since phase 2; their originals
+      are in `assets/photos/`.
 
 ## Open questions
 

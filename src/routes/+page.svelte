@@ -1,20 +1,23 @@
 <script lang="ts">
+	import Photo from '#lib/Photo.svelte';
+	import type { PageProps } from './$types';
 	import Code from '#lib/Code.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import { LESSONS, course, lesson } from '#lib/morse/lessons.ts';
 	import { clockTime, isPlaying, player, toggle } from '#lib/player.svelte.ts';
-	import { settings } from '#lib/settings.svelte.ts';
+	import { shown } from '#lib/settings.svelte.ts';
 
-	const at = $derived(course(settings.course)!);
-	const on = $derived(lesson(settings.lesson)!);
-	const playing = $derived(isPlaying(settings.course, settings.lesson));
+	let { data }: PageProps = $props();
+	const at = $derived(course(shown().course)!);
+	const on = $derived(lesson(shown().lesson)!);
+	const playing = $derived(isPlaying(shown().course, shown().lesson));
 </script>
 
 <svelte:head><title>Practice — ZeroBeat</title></svelte:head>
 
 <main class="practice">
 	<section class="sheet hero">
-		<img class="photo" src="/img/{at.photo}.png" alt={at.alt} width="960" height="540" />
+		<Photo name={at.photo} alt={at.alt} />
 		<div class="pad">
 			<p class="kicker">{at.title} · Lesson {on.number} of {LESSONS.length}</p>
 			<div class="lesson"><span class="n num">{on.number}</span><h1>{on.title}</h1></div>
@@ -22,16 +25,22 @@
 				{#each on.chars as char}<div><b>{char}</b><Code {char} /></div>{/each}
 			</div>
 			<div class="go">
-				<button class="play" aria-label={playing ? 'Stop' : `Play lesson ${on.number}`} onclick={() => toggle(settings.course, settings.lesson)}>
+				<button class="play" aria-label={playing ? 'Stop' : `Play lesson ${on.number}`} onclick={() => toggle(shown().course, shown().lesson)}>
 					<Icon name={playing ? 'stop' : 'play'} />
 				</button>
 				<p aria-live="polite">
 					{playing ? `Playing · ${clockTime(player.seconds)}` : 'Play'}
-					<small class="num">{settings.sound.wpm} wpm, spaced at {settings.sound.farnsworth} · {settings.sound.frequency} Hz</small>
+					<small class="num">{shown().sound.wpm} wpm, spaced at {shown().sound.farnsworth} · {shown().sound.frequency} Hz</small>
 				</p>
 			</div>
 			<div class="links"><a class="btn" href="/lessons/{at.id}">Change lesson</a><a class="btn" href="/settings">Change speed</a></div>
 		</div>
 	</section>
-	<section class="sheet pad note"><b>This practice is not being recorded.</b>Accounts, which keep your minutes and your streak, are on their way.</section>
+	<section class="sheet pad note">
+		{#if data.account}
+			<b>Signed in as {data.account.username}. Your settings follow you to every device.</b>Your daily goal is {data.account.goal} minutes. Practice is not recorded yet: minutes and streaks come with the next release.
+		{:else}
+			<b>This practice is not being recorded.</b>With an account ZeroBeat keeps your settings on every device, and soon your minutes and your streak. <a class="tl" href="/signin">Sign in</a>, or ask for an invitation.
+		{/if}
+	</section>
 </main>

@@ -11,9 +11,12 @@ pnpm dev          # run locally
 pnpm check        # types
 pnpm test         # builds, then runs every test
 pnpm release      # check, test, build, swap the live build, roll back if it does not answer
+pnpm invite-link  # a one-time link that makes an account (7 days)
+pnpm admin-link   # a one-time link that makes an administrator (24 hours)
 ```
 
-`pnpm release` changes the live app. Hosting follows `/opt/stacks/README.md`; the compose
+`pnpm release` changes the live app, and the two link commands write to its database
+(`~/.local/share/zerobeat/zerobeat.db`). Hosting follows `/opt/stacks/README.md`; the compose
 file's original is `deploy/compose.yaml`.
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
