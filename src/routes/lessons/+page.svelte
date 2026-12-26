@@ -7,6 +7,7 @@
 <svelte:head><title>Lessons — ZeroBeat</title></svelte:head>
 
 <main class="courses">
+	<h1 class="sr">Lessons</h1>
 	{#each COURSES as c, i (c.id)}
 		<a class="sheet course" href="/lessons/{c.id}">
 			<h2>{c.title}</h2>

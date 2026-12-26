@@ -17,6 +17,7 @@
 <svelte:head><title>Admin — ZeroBeat</title></svelte:head>
 
 <main class="admin">
+	<h1 class="sr">Admin</h1>
 	<div class="live" aria-live="polite">
 		{#if form && 'made' in form && form.made}
 			<section class="sheet pad invite">

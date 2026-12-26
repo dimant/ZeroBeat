@@ -3,6 +3,8 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+	// Never folded into the page as data: the media policy would refuse them, and they could not be cached apart.
+	build: { assetsInlineLimit: 0 },
 	plugins: [
 		sveltekit({
 			compilerOptions: {

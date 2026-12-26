@@ -35,6 +35,7 @@
 <svelte:head><title>Settings — ZeroBeat</title></svelte:head>
 
 <main class="settings">
+	<h1 class="sr">Settings</h1>
 	<section class="sheet pad">
 		<h2 class="h3">Sound</h2>
 		{#each FIELDS as f (f.name)}

@@ -1,7 +1,7 @@
 /* One stylesheet, written by hand. The look comes from mockups/ (see PRODUCT.md, Brand Commitments). */
-@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:100 900;font-display:swap;src:url(/fonts/libre-franklin-latin.woff2) format("woff2")}
-@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/old-standard-tt-400-latin.woff2) format("woff2")}
-@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:700;font-display:swap;src:url(/fonts/old-standard-tt-700-latin.woff2) format("woff2")}
+@font-face{font-family:"Libre Franklin";font-style:normal;font-weight:100 900;font-display:swap;src:url(./lib/assets/fonts/libre-franklin-latin.woff2) format("woff2")}
+@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:400;font-display:swap;src:url(./lib/assets/fonts/old-standard-tt-400-latin.woff2) format("woff2")}
+@font-face{font-family:"Old Standard TT";font-style:normal;font-weight:700;font-display:swap;src:url(./lib/assets/fonts/old-standard-tt-700-latin.woff2) format("woff2")}
 :root{--shell:#57514a;--shell2:#474039;--paper:#efeae0;--paper2:#e3dccf;--ink:#2a2622;--mute:#695f54;--line:#cfc6b6;--onshell:#efeae0;--onshell2:#d3cabb;--focus:#2a2622}
 *{box-sizing:border-box;margin:0}html{-webkit-text-size-adjust:100%}
 body{min-height:100dvh;display:flex;flex-direction:column;font:16px/1.45 "Libre Franklin",system-ui,sans-serif;background:var(--shell);color:var(--ink)}
@@ -170,7 +170,7 @@ main.admin{max-width:960px;display:flex;flex-direction:column}
 .facts.four{grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px 0}
 .scroll{overflow-x:auto}.people td b{font-weight:600}
 .acts summary,.account summary{cursor:pointer;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:44px;display:flex;align-items:center}
-main.admin>*,main.admin .live>*{grid-column:1/-1;width:100%}
+main.admin>:not(.sr),main.admin .live>*{grid-column:1/-1;width:100%}
 .persons{list-style:none;padding:0;margin-top:6px}.persons li{padding:12px 0 4px;border-top:1px solid var(--line)}
 .who-line{display:flex;gap:8px;align-items:baseline;font-size:16px}.who-line span{font-size:12px;border:1px solid var(--mute);border-radius:2px;padding:0 6px;color:var(--mute)}
 .persons dl{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:4px 16px;margin-top:6px}.persons dt{font-size:12px;color:var(--mute)}.persons dd{font-size:15px}
@@ -182,3 +182,9 @@ main.admin>*,main.admin .live>*{grid-column:1/-1;width:100%}
 .open{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.open small{display:block;color:var(--mute);font-size:13px}
 .account details,.account .line{border-top:1px solid var(--line)}.account .line{display:flex;justify-content:space-between;align-items:center;min-height:48px;font-weight:600;text-decoration:underline;text-underline-offset:3px}.account .line span{font-weight:400;color:var(--mute);text-decoration:none}
 .account details .form{padding-bottom:16px}.account h2{margin-bottom:10px}.account .problem{margin-bottom:12px}
+
+.brand{min-height:44px;display:flex;align-items:center}
+.top a.who{min-height:44px;min-width:44px;display:flex;align-items:center;justify-content:center;padding:0}
+.h3 a.tl{min-height:44px;display:inline-flex;align-items:center;margin:-12px 0}
+h1.sr{margin:0}
+.note h1{font-size:16px;font-weight:700}.note .btn{margin-top:12px}

@@ -3,6 +3,7 @@
 // A lesson is not played live. A minute at a time is rendered into an ordinary sound file in
 // memory and played through a media element, the way a podcast is. A phone keeps a media
 // element playing with its screen locked and its ringer silenced; it suspends live Web Audio.
+import { cover, voice } from '../assets.ts';
 import { CODE, SPOKEN } from '../morse/code.ts';
 import { steps, type Step } from '../morse/courses.ts';
 import { COURSES, type CourseId } from '../morse/lessons.ts';
@@ -35,7 +36,7 @@ const clips = new Map<string, Promise<AudioBuffer>>();
 function clip(char: string): Promise<AudioBuffer> {
 	let loading = clips.get(char);
 	if (!loading) {
-		loading = fetch(`/voice/${SPOKEN[char]}.mp3`)
+		loading = fetch(voice(SPOKEN[char]))
 			.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`voice clip ${r.status}`))))
 			.then((bytes) => new OfflineAudioContext(1, 1, RATE).decodeAudioData(bytes));
 		loading.catch(() => clips.delete(char)); // tried again next time
@@ -262,7 +263,7 @@ export function play(course: CourseId, chars: string, sound: () => Sound, about:
 			artist: at.title,
 			album: 'ZeroBeat',
 			// Square and JPEG: what every phone's lock screen can show sharply.
-			artwork: [{ src: `/img/${at.photo}-cover.jpg`, sizes: '512x512', type: 'image/jpeg' }]
+			artwork: [{ src: cover(at.photo), sizes: '512x512', type: 'image/jpeg' }]
 		});
 		navigator.mediaSession.setActionHandler('pause', () => interrupted?.());
 		navigator.mediaSession.setActionHandler('stop', () => interrupted?.());

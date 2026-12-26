@@ -1,11 +1,10 @@
 // The built app, started as it runs in production and asked over HTTP. `pnpm test` builds first.
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SPOKEN } from '../src/lib/morse/code.ts';
 import { COURSES } from '../src/lib/morse/lessons.ts';
 
 let server: ChildProcess;
@@ -60,10 +59,23 @@ describe('a visitor', () => {
 });
 
 describe('what the pages load', () => {
-	it('is all served by the app: every voice clip, photograph and font', async () => {
-		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.mp3`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`, `/img/${c.photo}-cover.jpg`]), '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
-		expect(files).toHaveLength(60);
-		for (const file of files) expect((await get(file)).status, file).toBe(200);
+	it('is all served by the app, and kept by the browser for good: every voice clip, photograph and font', async () => {
+		// Built under names made from their contents.
+		const built = readdirSync('build/client/_app/immutable/assets');
+		const count = (ending: string) => built.filter((f) => f.endsWith(ending)).length;
+		expect({ clips: count('.mp3'), photographs: count('.webp'), covers: count('.jpg'), fonts: count('.woff2') }).toEqual({ clips: 40, photographs: 8, covers: 4, fonts: 3 });
+		for (const file of built.filter((f) => /\.(mp3|webp|jpg|woff2)$/.test(f))) {
+			const response = await get(`/_app/immutable/assets/${file}`);
+			expect(response.status, file).toBe(200);
+			expect(response.headers.get('cache-control'), file).toContain('immutable');
+		}
+		for (const file of ['/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/favicon.svg']) expect((await get(file)).status, file).toBe(200);
+
+		// The pages point at them.
+		const practice = await (await get('/')).text();
+		const shown = practice.match(/\/_app\/immutable\/assets\/telegraph_boy-960[^"' ]*\.webp/)?.[0];
+		expect(shown).toBeDefined();
+		expect((await get(shown!)).status).toBe(200);
 	});
 	it('names no other site', async () => {
 		const response = await get('/');

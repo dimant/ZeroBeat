@@ -8,8 +8,8 @@
 
 <main>
 	<section class="sheet pad note">
-		<b>{missing ? 'There is nothing here' : 'Something went wrong'}</b>
+		<h1>{missing ? 'There is nothing here' : 'Something went wrong'}</h1>
 		{missing ? 'The page you asked for does not exist.' : 'That did not work. Try again in a moment.'}
-		<a class="tl" href="/">Back to Practice</a>
+		<a class="btn" href="/">Back to Practice</a>
 	</section>
 </main>

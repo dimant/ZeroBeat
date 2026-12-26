@@ -16,7 +16,7 @@ pnpm admin-link   # a one-time link that makes an administrator (24 hours)
 ```
 
 Once there is an administrator, invitations and password resets are made at `/admin`. The
-photographs (WebP) and voice clips (MP3) in `static/` are made from the originals in `assets/`.
+photographs (WebP) and voice clips (MP3) in `src/lib/assets/` are made from the originals in `assets/`.
 
 `pnpm release` changes the live app, and the two link commands write to its database
 (`~/.local/share/zerobeat/zerobeat.db`). Hosting follows `/opt/stacks/README.md`; the compose
@@ -38,6 +38,11 @@ sudo install -m 755 deploy/backup-kit-pre-hook /etc/backup-kit/pre.d/zerobeat
 
 To restore: stop the container, put the copy at `~/.local/share/zerobeat/zerobeat.db`,
 delete `zerobeat.db-wal` and `zerobeat.db-shm` beside it, and start the container.
+
+## Fonts
+
+Libre Franklin and Old Standard TT are served by the app from `src/lib/assets/fonts` under
+the SIL Open Font License (the two `OFL-*.txt` files there).
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 Voice acting by E3OF26S on voicebunny.com.

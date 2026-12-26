@@ -1,0 +1,60 @@
+# ZeroBeat
+
+A web app that teaches Morse code by ear, rebuilt from the Android app of 2017 (the tag
+`android-v4.5`). SvelteKit on Node, one SQLite file, no runtime dependencies. It is set up
+like `~/src/100daysofpractice`, and its accounts code is copied from there.
+
+Read `PRODUCT.md` for what it is and whom it is for, and `PLAN.md` for the phases and where
+the build stands. `mockups/` is the visual reference; edit `mockups/tools/build.mjs`, not
+the pages it writes.
+
+## Commands
+
+```sh
+pnpm dev          # run locally
+pnpm check        # types
+pnpm test         # builds, then runs every test, the HTTP ones against the build
+pnpm release      # check, test, build, swap the live build; rolls back if it does not answer
+pnpm backup       # a consistent copy of the production database
+pnpm invite-link  # prints a one-time link; writes to the production database
+pnpm admin-link   # the same, for an administrator
+```
+
+`pnpm release`, `pnpm backup` and the two link commands act on production. Run a release
+only when asked to, or when the conversation is plainly about shipping.
+
+## Layout
+
+- `src/lib/morse/`: the code table, timing (PARIS and Farnsworth), the ten lessons, what each
+  course plays. Pure and tested; nothing here makes sound.
+- `src/lib/audio/player.ts`: renders a lesson a minute at a time into a sound file and plays
+  it through a media element. Live Web Audio stops when a phone locks; this does not.
+- `src/lib/streaks.ts`, `lately.ts`, `copy.ts`: streaks, every sentence the app says about
+  practice, and the marking of Copy mode. Pure and tested.
+- `src/lib/server/`: all SQL. `db.ts` holds the schema as numbered migrations.
+- `src/lib/assets/`: photographs, voice clips and fonts as they are served, built under
+  names made from their contents. Their originals are in `assets/`.
+- `deploy/`: the compose file (copied to `/opt/stacks/zerobeat/`) and the backup-kit hook.
+
+## Rules
+
+- Never edit a released migration in `db.ts`: add one.
+- Every query names the user id. The tests check that one account cannot read or change
+  another's rows; keep that true for anything new.
+- The server decides how much practice to credit. The browser reports seconds of sound
+  played, and the server never credits more than the time that passed.
+- Streaks and totals are worked out from `practice_days`, never stored.
+- Everything the app says about practice goes in `lately.ts` with a test that produces it.
+  Plain statements: no praise for small things, no badges, nothing about missed days.
+- Sound must start inside a tap or key press, before anything is awaited.
+- The trainer is open to visitors. A page or endpoint that needs an account checks for it
+  itself; `hooks.server.ts` does not.
+- Hosting follows `/opt/stacks/README.md`. The app is private; ask before making it public.
+- `/etc/backup-kit` is root-only and the owner's to change. Never read `env` or `password`
+  there. After a change to `deploy/backup-kit-pre-hook` the owner installs it again.
+- Ask before committing or pushing unless told to in the conversation.
+
+## Checked by hand, not by tests
+
+Sound is not covered by the tests. After a change to the player, play a lesson in a browser
+and confirm on a real phone that it keeps going with the screen locked.

@@ -129,20 +129,22 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
       played by a media element, with the lesson's title and a pause button on the lock screen.
       Confirmed on the owner's phone the same day: it plays with the screen locked and the
       cover is sharp.
-- [ ] Keyboard and screen reader pass over every page; reduced motion.
+- [x] Accessibility pass over every page, by script: names, labels, headings, target sizes,
+      contrast, keyboard reach. Not tried with a real screen reader.
 - [ ] Each screen compared with its mockup on a phone, an iPad and a desktop.
-- [ ] Long caching for photographs, clips and fonts (they are revalidated on every visit now).
+- [x] Long caching: photographs, clips and fonts are built under names made from their
+      contents and kept by the browser for a year.
 
 ## Phase 7 · Public
 
 - [x] Backup: `scripts/backup.mjs` and `deploy/backup-kit-pre-hook`. The hook was run by hand
       and its copy matched the live database table for table.
-- [ ] The owner installs the hook as root (`README.md`, "Backup"). A restore from the nightly
+- [x] The owner installed the hook as root on 26 December 2026. A restore from the nightly
       backup itself has not been tried.
 - [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
       the `zerobeat-mockups` stack removed.
-- [ ] `CLAUDE.md` and `README.md` for the project.
-- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the voice clips are MP3 since
+- [x] `CLAUDE.md` and `README.md` for the project.
+- [x] The fonts' licence (OFL) beside them in `src/lib/assets/fonts/`; the voice clips are MP3 since
       phase 6. The photographs are WebP since phase 2; their originals
       are in `assets/photos/`.
 

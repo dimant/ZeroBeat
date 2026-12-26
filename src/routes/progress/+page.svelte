@@ -11,6 +11,7 @@
 <svelte:head><title>Progress — ZeroBeat</title></svelte:head>
 
 <main class="progress">
+	<h1 class="sr">Progress</h1>
 	<section class="sheet pad">
 		<h2 class="h3">Streak <span class="num">longest {p.longest} {p.longest === 1 ? 'day' : 'days'}</span></h2>
 		<div class="facts plain">
