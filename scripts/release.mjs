@@ -40,6 +40,8 @@ const name = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '');
 mkdirSync(app, { recursive: true });
 cpSync(join(root, 'build'), join(app, name), { recursive: true });
 writeFileSync(join(app, name, 'package.json'), '{ "type": "module" }\n');
+// The nightly backup's hook runs this inside the container.
+cpSync(join(root, 'scripts/backup.mjs'), join(app, name, 'backup.mjs'));
 
 const before = existsSync(join(app, 'current')) ? readlinkSync(join(app, 'current')) : null;
 point(name);

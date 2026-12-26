@@ -22,5 +22,22 @@ photographs (WebP) and voice clips (MP3) in `static/` are made from the original
 (`~/.local/share/zerobeat/zerobeat.db`). Hosting follows `/opt/stacks/README.md`; the compose
 file's original is `deploy/compose.yaml`.
 
+## Backup
+
+```sh
+pnpm backup
+```
+
+writes a consistent copy of the database to `~/.local/share/zerobeat/backup/zerobeat.db`,
+replacing the one before. `deploy/backup-kit-pre-hook` runs the same thing in the container
+before each nightly backup-kit run; install it once, as root:
+
+```sh
+sudo install -m 755 deploy/backup-kit-pre-hook /etc/backup-kit/pre.d/zerobeat
+```
+
+To restore: stop the container, put the copy at `~/.local/share/zerobeat/zerobeat.db`,
+delete `zerobeat.db-wal` and `zerobeat.db-shm` beside it, and start the container.
+
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 Voice acting by E3OF26S on voicebunny.com.

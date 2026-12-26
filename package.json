@@ -16,7 +16,8 @@
 		"test": "vite build && vitest run",
 		"release": "node scripts/release.mjs",
 		"admin-link": "node scripts/links.mjs admin",
-		"invite-link": "node scripts/links.mjs invite"
+		"invite-link": "node scripts/links.mjs invite",
+		"backup": "node scripts/backup.mjs"
 	},
 	"devDependencies": {
 		"@sveltejs/adapter-node": "^6.0.7",

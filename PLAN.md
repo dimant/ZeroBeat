@@ -135,7 +135,10 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 
 ## Phase 7 · Public
 
-- [ ] Backup: `scripts/backup.mjs` and the backup-kit hook, restored once from real data.
+- [x] Backup: `scripts/backup.mjs` and `deploy/backup-kit-pre-hook`. The hook was run by hand
+      and its copy matched the live database table for table.
+- [ ] The owner installs the hook as root (`README.md`, "Backup"). A restore from the nightly
+      backup itself has not been tried.
 - [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
       the `zerobeat-mockups` stack removed.
 - [ ] `CLAUDE.md` and `README.md` for the project.

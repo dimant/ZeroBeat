@@ -1,0 +1,9 @@
+#!/bin/sh
+# backup-kit hook for ZeroBeat. Install as root:
+#
+#   sudo install -m 755 deploy/backup-kit-pre-hook /etc/backup-kit/pre.d/zerobeat
+#
+# Before each nightly backup it has the app write a consistent copy of its database to
+# ~/.local/share/zerobeat/backup/zerobeat.db. If that fails, the hook fails and so does the run.
+set -eu
+exec docker exec zerobeat node /home/diman/.local/share/zerobeat-app/current/backup.mjs
