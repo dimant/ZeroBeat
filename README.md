@@ -15,6 +15,9 @@ pnpm invite-link  # a one-time link that makes an account (7 days)
 pnpm admin-link   # a one-time link that makes an administrator (24 hours)
 ```
 
+Once there is an administrator, invitations and password resets are made at `/admin`. The
+photographs (WebP) and voice clips (MP3) in `static/` are made from the originals in `assets/`.
+
 `pnpm release` changes the live app, and the two link commands write to its database
 (`~/.local/share/zerobeat/zerobeat.db`). Hosting follows `/opt/stacks/README.md`; the compose
 file's original is `deploy/compose.yaml`.

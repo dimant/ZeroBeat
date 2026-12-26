@@ -26,6 +26,7 @@ export function when(day: string, today: string): string {
 	if (ago === 0) return 'Today';
 	if (ago === 1) return 'Yesterday';
 	const date = new Date(`${day}T00:00:00Z`);
+	if (ago === -1) return 'tomorrow';
 	return ago > 1 && ago < 7 ? WEEKDAYS[date.getUTCDay()] : `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]}`;
 }
 

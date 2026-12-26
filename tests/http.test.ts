@@ -61,7 +61,7 @@ describe('a visitor', () => {
 
 describe('what the pages load', () => {
 	it('is all served by the app: every voice clip, photograph and font', async () => {
-		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.wav`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`]), '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
+		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.mp3`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`]), '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
 		expect(files).toHaveLength(52);
 		for (const file of files) expect((await get(file)).status, file).toBe(200);
 	});
@@ -251,6 +251,94 @@ describe('an account', () => {
 		const visitor = browser();
 		expect((await visitor.post('/settings?/practice', { goal: '5' })).status).toBe(401);
 		expect(await (await visitor.get('/settings')).text()).not.toContain('Daily goal');
+	});
+
+	it('keeps the admin page from everybody but an administrator', async () => {
+		expect((await browser().get('/admin')).status).toBe(404);
+		const ben = browser();
+		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		expect((await ben.get('/admin')).status).toBe(404);
+		expect((await ben.post('/admin?/invite', { note: 'a friend' })).status).toBe(404);
+		expect(await (await ben.get('/settings')).text()).not.toContain('href="/admin"');
+		expect(db.get<{ n: number }>("select count(*) as n from invites where note = 'a friend'")!.n).toBe(0);
+	});
+
+	it('lets an administrator invite, reset, lock and delete', async () => {
+		const boss = browser();
+		expect((await boss.post(auth.linkUrl(auth.adminLink()).replace(origin, ''), { username: 'boss', password: PASSWORD })).status).toBe(303);
+		expect(await (await boss.get('/settings')).text()).toContain('href="/admin"');
+		const page = await (await boss.get('/admin')).text();
+		for (const name of ['ana', 'ben', 'boss']) expect(page).toContain(`<b>${name}</b>`);
+		expect(page).toContain('people practised');
+
+		// An invitation, shown once, that works.
+		const made = await (await boss.post('/admin?/invite', { note: 'Carla' })).text();
+		const link = made.match(/\/join\/[A-Za-z0-9_-]+/)![0];
+		expect(made).toContain('Invitation for Carla');
+		expect(await (await boss.get('/admin')).text()).not.toContain(link);
+		expect((await browser().post(link, { username: 'carla', password: PASSWORD })).status).toBe(303);
+
+		// One that is withdrawn stops working.
+		const second = (await (await boss.post('/admin?/invite', { note: 'Dan' })).text()).match(/\/join\/[A-Za-z0-9_-]+/)![0];
+		const open = db.get<{ id: number }>("select id from invites where note = 'Dan'")!;
+		await boss.post('/admin?/cancel', { id: String(open.id) });
+		expect(await (await browser().get(second)).text()).toContain('This link no longer works');
+
+		// A reset link sets a new password.
+		const carla = db.get<{ id: number }>("select id from users where username_key = 'carla'")!;
+		const reset = (await (await boss.post('/admin?/reset', { id: String(carla.id) })).text()).match(/\/join\/[A-Za-z0-9_-]+/)![0];
+		expect((await browser().post(reset, { password: 'another long password' })).status).toBe(303);
+		expect((await browser().post('/signin', { username: 'carla', password: PASSWORD })).status).toBe(400);
+
+		// A locked account is signed out and cannot sign in.
+		const hers = browser();
+		await hers.post('/signin', { username: 'carla', password: 'another long password' });
+		await boss.post('/admin?/lock', { id: String(carla.id) });
+		expect(await (await hers.get('/')).text()).not.toContain('Sign out');
+		expect((await browser().post('/signin', { username: 'carla', password: 'another long password' })).status).toBe(403);
+		await boss.post('/admin?/unlock', { id: String(carla.id) });
+		expect((await browser().post('/signin', { username: 'carla', password: 'another long password' })).status).toBe(303);
+
+		// Deleting needs the username typed, and spares administrators.
+		expect((await boss.post('/admin?/delete', { id: String(carla.id), username: 'carl' })).status).toBe(400);
+		const me = db.get<{ id: number }>("select id from users where username_key = 'boss'")!;
+		expect((await boss.post('/admin?/delete', { id: String(me.id), username: 'boss' })).status).toBe(400);
+		expect((await boss.post('/admin?/lock', { id: String(me.id) })).status).toBe(400);
+		expect((await boss.post('/admin?/delete', { id: String(carla.id), username: 'carla' })).status).toBe(200);
+		expect(db.get("select 1 from users where username_key = 'carla'")).toBeUndefined();
+	});
+
+	it('changes a password, exports the account and deletes it', async () => {
+		const b = browser();
+		await b.post(invite(), { username: 'erin', password: PASSWORD });
+		const other = browser();
+		await other.post('/signin', { username: 'erin', password: PASSWORD });
+		await b.json('/copy', { lesson: 1, wpm: 15, farnsworth: 5, sent: 'tean', typed: 'tean' });
+
+		expect((await browser().get('/settings/export')).status).toBe(401);
+		const file = await b.get('/settings/export');
+		expect(file.headers.get('content-disposition')).toBe('attachment; filename="zerobeat-erin.json"');
+		const data = await file.json();
+		expect(data.account.username).toBe('erin');
+		expect(data.copyRounds).toEqual([expect.objectContaining({ lesson: 1, groups: 1, chars: 4, correct: 4 })]);
+		expect(JSON.stringify(data)).not.toMatch(/password|hash|ben|ana/);
+
+		const fields = { current: PASSWORD, password: 'a brand new password', confirm: 'a brand new password' };
+		expect((await b.post('/settings?/password', { ...fields, current: 'not it at all' })).status).toBe(400);
+		expect((await b.post('/settings?/password', { ...fields, confirm: 'something else!' })).status).toBe(400);
+		expect((await b.post('/settings?/password', { ...fields, password: 'short', confirm: 'short' })).status).toBe(400);
+		expect((await b.post('/settings?/password', fields)).status).toBe(200);
+		// This browser stays signed in; the other one is signed out.
+		expect(await (await b.get('/')).text()).toContain('Sign out');
+		expect(await (await other.get('/')).text()).not.toContain('Sign out');
+		expect((await browser().post('/signin', { username: 'erin', password: PASSWORD })).status).toBe(400);
+
+		expect((await b.post('/settings?/delete', { password: PASSWORD })).status).toBe(400);
+		expect((await browser().post('/settings?/delete', { password: 'a brand new password' })).status).toBe(401);
+		expect((await b.post('/settings?/delete', { password: 'a brand new password' })).status).toBe(303);
+		expect(db.get("select 1 from users where username_key = 'erin'")).toBeUndefined();
+		expect(db.get<{ n: number }>('select count(*) as n from copy_rounds where user_id not in (select id from users)')!.n).toBe(0);
+		expect(await (await b.get('/')).text()).not.toContain('Sign out');
 	});
 
 	it('refuses a form sent from another site', async () => {

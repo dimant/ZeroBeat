@@ -6,6 +6,7 @@
 	import type { Sound } from '#lib/audio/player.ts';
 
 	let { data, form }: PageProps = $props();
+	const errorFor = (field: string) => (form && 'field' in form && form.field === field ? form.error : null);
 
 	const FIELDS: { name: keyof Sound; label: string; help: string; slider?: (value: number) => string }[] = [
 		{ name: 'wpm', label: 'Words per minute', help: 'Start with the speed you want to reach. Resist lowering it if you cannot copy every character.' },
@@ -62,9 +63,44 @@
 				</select>
 				<small>Your day rolls over at midnight here.</small>
 			</div>
-			{#if form?.error}<p class="problem" role="alert">{form.error}</p>{/if}
-			<div class="save"><button class="btn solid">Save</button>{#if form?.saved}<span role="status">Saved.</span>{/if}</div>
+			{#if form && 'error' in form && !('field' in form)}<p class="problem" role="alert">{form.error}</p>{/if}
+			<div class="save"><button class="btn solid">Save</button>{#if form && 'saved' in form}<span role="status">Saved.</span>{/if}</div>
 		</form>
+	{/if}
+	{#if data.account}
+		<section class="sheet pad account">
+			<h2 class="h3">Account <span>{data.account.username}</span></h2>
+			<details open={!!form && 'field' in form && form.field !== 'delete'}>
+				<summary>Change password</summary>
+				<form class="form" method="post" action="?/password" {@attach enhanced()}>
+					<input type="text" name="username" autocomplete="username" readonly hidden value={data.account.username} />
+					<label for="current">Current password</label>
+					<input id="current" name="current" type="password" autocomplete="current-password" required aria-invalid={errorFor('current') ? 'true' : undefined} />
+					{#if errorFor('current')}<p class="hint bad" role="alert">{errorFor('current')}</p>{/if}
+					<label for="password">New password</label>
+					<input id="password" name="password" type="password" autocomplete="new-password" minlength={data.minPassword} required aria-invalid={errorFor('password') ? 'true' : undefined} />
+					<p class={errorFor('password') ? 'hint bad' : 'hint'}>{errorFor('password') ?? `At least ${data.minPassword} characters.`}</p>
+					<label for="confirm">New password again</label>
+					<input id="confirm" name="confirm" type="password" autocomplete="new-password" required aria-invalid={errorFor('confirm') ? 'true' : undefined} />
+					{#if errorFor('confirm')}<p class="hint bad" role="alert">{errorFor('confirm')}</p>{/if}
+					<div class="save"><button class="btn solid">Change password</button></div>
+					<p class="hint">You will be signed out on your other devices.</p>
+				</form>
+			</details>
+			{#if form && 'changed' in form}<p class="problem" role="status">Your password is changed.</p>{/if}
+			<a class="line" href="/settings/export" download>Export my practice <span>JSON</span></a>
+			<details open={!!form && 'field' in form && form.field === 'delete'}>
+				<summary>Delete my account</summary>
+				<form class="form" method="post" action="?/delete">
+					<p>This deletes your account, your minutes, your streak and your Copy mode results, at once. It cannot be undone.</p>
+					<label for="gone">Your password</label>
+					<input id="gone" name="password" type="password" autocomplete="current-password" required aria-invalid={errorFor('delete') ? 'true' : undefined} />
+					{#if errorFor('delete')}<p class="hint bad" role="alert">{errorFor('delete')}</p>{/if}
+					<div class="save"><button class="btn">Delete my account</button></div>
+				</form>
+			</details>
+			{#if data.account.isAdmin}<a class="line" href="/admin">Admin</a>{/if}
+		</section>
 	{/if}
 	<section class="sheet pad">
 		<h2 class="h3">About</h2>

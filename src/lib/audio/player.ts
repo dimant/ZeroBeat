@@ -34,7 +34,7 @@ const clips = new Map<string, Promise<AudioBuffer>>();
 function clip(ac: AudioContext, char: string): Promise<AudioBuffer> {
 	let loading = clips.get(char);
 	if (!loading) {
-		loading = fetch(`/voice/${SPOKEN[char]}.wav`)
+		loading = fetch(`/voice/${SPOKEN[char]}.mp3`)
 			.then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`voice clip ${r.status}`))))
 			.then((bytes) => ac.decodeAudioData(bytes));
 		loading.catch(() => clips.delete(char)); // tried again next time

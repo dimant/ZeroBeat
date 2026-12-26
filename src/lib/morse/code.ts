@@ -9,7 +9,7 @@ export const CODE: Record<string, string> = {
 	'.': '.-.-.-', ',': '--..--', '?': '..--..', '/': '-..-.'
 };
 
-/** The voice clip for a character: `/voice/<name>.wav`. */
+/** The voice clip for a character: `/voice/<name>.mp3`. */
 export const SPOKEN: Record<string, string> = {
 	a: 'alpha', b: 'bravo', c: 'charlie', d: 'delta', e: 'echo', f: 'foxtrot', g: 'golf', h: 'hotel',
 	i: 'india', j: 'juliet', k: 'kilo', l: 'lima', m: 'mike', n: 'november', o: 'oscar', p: 'papa',

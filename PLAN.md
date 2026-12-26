@@ -119,11 +119,16 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 
 ## Phase 6 · Finish
 
-- [ ] Admin: usage, people, invite and reset links.
-- [ ] Settings: password, export, delete account.
-- [ ] Lock-screen playback and media controls, if phase 1 showed they are needed and possible.
+- [x] Admin (`/admin`, for administrators, 404 for everybody else): usage over 7 days, people,
+      invite links, password reset links, lock, delete.
+- [x] Settings: change password, export everything as JSON, delete account.
+- [x] Voice clips as MP3 (360 KB in all instead of 2.4 MB); the WAV originals are in
+      `assets/voice/`.
+- [ ] Lock-screen playback and media controls, once it is known from a real phone whether a
+      lesson keeps playing with the screen locked.
 - [ ] Keyboard and screen reader pass over every page; reduced motion.
 - [ ] Each screen compared with its mockup on a phone, an iPad and a desktop.
+- [ ] Long caching for photographs, clips and fonts (they are revalidated on every visit now).
 
 ## Phase 7 · Public
 
@@ -131,8 +136,8 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 - [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
       the `zerobeat-mockups` stack removed.
 - [ ] `CLAUDE.md` and `README.md` for the project.
-- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the voice clips converted to
-      a smaller format (WAV for now). The photographs are WebP since phase 2; their originals
+- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the voice clips are MP3 since
+      phase 6. The photographs are WebP since phase 2; their originals
       are in `assets/photos/`.
 
 ## Open questions
