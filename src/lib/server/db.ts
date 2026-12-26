@@ -45,7 +45,29 @@ const MIGRATIONS = [
 		created_at text not null,
 		expires_at text not null,
 		used_at text
-	);`
+	);`,
+	`-- A stretch of listening to one lesson. The browser reports while it plays.
+	create table practice_sessions (
+		id integer primary key,
+		user_id integer not null references users (id) on delete cascade,
+		day text not null,                   -- the learner's date when it began
+		course text not null,
+		lesson integer not null,
+		wpm integer not null,
+		farnsworth integer not null,
+		started_at text not null,
+		last_at text not null,               -- the last report; what is credited is measured from here
+		seconds integer not null default 0   -- credited
+	);
+	create index practice_sessions_user on practice_sessions (user_id, course, lesson);
+	-- One row per learner and day practised: what the streak is worked out from.
+	create table practice_days (
+		user_id integer not null references users (id) on delete cascade,
+		day text not null,
+		seconds integer not null default 0,
+		goal integer not null,               -- minutes: the daily goal in force on that day
+		primary key (user_id, day)
+	) without rowid;`
 ];
 
 const version = () => (db.prepare('pragma user_version').get() as { user_version: number }).user_version;

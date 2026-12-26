@@ -146,3 +146,11 @@ form.who{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--ons
 form.who button{background:none;color:var(--onshell);font-weight:600;font-size:14px;min-height:44px;text-decoration:underline;text-underline-offset:3px}
 /* Between phone and desktop the tabs sit at the right of the top bar, beside who is signed in. */
 @media(min-width:760px) and (max-width:1099px){.tabs{left:auto;right:124px;transform:none}form.who span{display:none}}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.week .is-today{color:var(--ink);font-weight:600}
+.rows .st{display:flex;align-items:center;justify-content:flex-end;gap:12px}.rows .st b{white-space:nowrap}
+.save{display:flex;align-items:center;gap:14px;margin-top:16px;font-size:14px;color:var(--mute)}.save .btn{width:auto;min-width:120px;margin:0}
+.zone .links{margin-top:12px}
+/* Until the Lately notes exist, Today and This week share the row. */
+@media(min-width:1100px){.practice .today,.practice .weekly{grid-column:span 3}}

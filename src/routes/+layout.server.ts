@@ -1,8 +1,13 @@
-import { goalOf, settingsOf } from '#lib/server/account.ts';
+import { settingsOf } from '#lib/server/account.ts';
+import { summary } from '#lib/server/practice.ts';
 import type { LayoutServerLoad } from './$types';
 
-/** Who is signed in, with their settings; nothing for a visitor. */
+/** Who is signed in, with their settings and their practice; nothing for a visitor. */
 export const load: LayoutServerLoad = ({ locals }) => {
 	const user = locals.user;
-	return { account: user ? { username: user.username, isAdmin: user.isAdmin, goal: goalOf(user.id), settings: settingsOf(user.id) } : null };
+	if (!user || !locals.today) return { account: null, practice: null };
+	return {
+		account: { username: user.username, isAdmin: user.isAdmin, timezone: user.timezone, settings: settingsOf(user.id) },
+		practice: summary(user.id, locals.today)
+	};
 };

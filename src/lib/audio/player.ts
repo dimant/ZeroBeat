@@ -26,6 +26,9 @@ const VOICE = 0.9;
 const BETWEEN_CLIPS = 0.1;
 
 let context: AudioContext | undefined;
+
+/** Seconds of sound the device has actually put out. It stands still while the browser holds the audio back. */
+export const audioTime = (): number => context?.currentTime ?? 0;
 const clips = new Map<string, Promise<AudioBuffer>>();
 
 function clip(ac: AudioContext, char: string): Promise<AudioBuffer> {

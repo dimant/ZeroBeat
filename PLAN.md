@@ -74,15 +74,21 @@ Done when: an invited person can join, sign in on two devices and find the same 
 
 ## Phase 3 · Practice tracking
 
-- [ ] `practice_sessions`: user, day, course, lesson, speed, seconds credited. The browser
-      reports every 15 seconds and when the page is left; the server caps what it credits.
-- [ ] Daily goal, streak, longest streak, days practised, total time (`streaks.ts`, tested
-      across timezones and day boundaries).
-- [ ] Practice shows today's minutes, the streak and the week; Lessons shows minutes per
+- [x] `practice_sessions`: user, day, course, lesson, speed, seconds credited. The browser
+      reports every 15 seconds, when the lesson stops and when the page is hidden; it reports
+      seconds of sound actually played, and the server never credits more than the time that
+      passed since the last report (at most 10 minutes for one report).
+- [x] `practice_days`: seconds and the goal in force per user and day. Streak, longest streak,
+      days practised and total time are worked out from it (`streaks.ts`), never stored.
+- [x] Practice shows today's minutes, the streak and the week; Lessons shows time per
       lesson; the first screen resumes the last lesson.
-- [ ] Timezone prompt when the device's zone differs from the saved one.
+- [x] Daily goal and timezone in Settings. A new goal holds from today on.
+- [x] Timezone prompt when the device's zone differs from the saved one. Not yet seen in a
+      browser: the test account's zones matched.
 
 Done when: ten minutes of listening shows as ten minutes, and the next day extends the streak.
+Checked by tests with a controlled clock, and 30 seconds of real playing in Chromium. Not yet
+checked: a phone with the screen locked.
 
 ## Phase 4 · Copy mode
 

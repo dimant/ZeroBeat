@@ -1,5 +1,7 @@
 <script lang="ts">
 	import Photo from '#lib/Photo.svelte';
+	import { enhanced } from '#lib/enhance.ts';
+	import { onMount } from 'svelte';
 	import type { PageProps } from './$types';
 	import Code from '#lib/Code.svelte';
 	import Icon from '#lib/Icon.svelte';
@@ -8,6 +10,25 @@
 	import { shown } from '#lib/settings.svelte.ts';
 
 	let { data }: PageProps = $props();
+
+	// Today: what the server said last while a lesson plays, otherwise what the page was given.
+	const p = $derived(data.practice);
+	const seconds = $derived(player.today ?? data.practice?.today ?? 0);
+	const minutes = $derived(Math.floor(seconds / 60));
+
+	// The device's timezone against the account's, asked once per pair.
+	const ZONE_KEY = 'zerobeat-zone';
+	let device = $state('');
+	let kept = $state('');
+	const place = (zone: string) => zone.split('/').pop()!.replaceAll('_', ' ');
+	onMount(() => {
+		device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		kept = localStorage.getItem(ZONE_KEY) ?? '';
+	});
+	function keepZone() {
+		kept = `${device}|${data.account?.timezone}`;
+		localStorage.setItem(ZONE_KEY, kept);
+	}
 	const at = $derived(course(shown().course)!);
 	const on = $derived(lesson(shown().lesson)!);
 	const playing = $derived(isPlaying(shown().course, shown().lesson));
@@ -36,11 +57,36 @@
 			<div class="links"><a class="btn" href="/lessons/{at.id}">Change lesson</a><a class="btn" href="/settings">Change speed</a></div>
 		</div>
 	</section>
-	<section class="sheet pad note">
-		{#if data.account}
-			<b>Signed in as {data.account.username}. Your settings follow you to every device.</b>Your daily goal is {data.account.goal} minutes. Practice is not recorded yet: minutes and streaks come with the next release.
-		{:else}
-			<b>This practice is not being recorded.</b>With an account ZeroBeat keeps your settings on every device, and soon your minutes and your streak. <a class="tl" href="/signin">Sign in</a>, or ask for an invitation.
+	{#if p}
+		<section class="sheet pad today">
+			<h2 class="h3">Today <span class="num">{minutes} of {p.goal} minutes</span></h2>
+			<div class="meter" role="img" aria-label="{minutes} of {p.goal} minutes practised today"><i style:width="{Math.min(100, (seconds / (p.goal * 60)) * 100)}%"></i></div>
+			<div class="facts">
+				<div><b class="num">{p.streak}</b><span>day streak</span></div>
+				<div><b class="num">{p.longest}</b><span>longest</span></div>
+				<div><b class="num">{p.practised}</b><span>{p.practised === 1 ? 'day' : 'days'} practised</span></div>
+			</div>
+		</section>
+		<section class="sheet pad weekly">
+			<h2 class="h3">This week <span class="num">{p.week.reduce((sum, d) => sum + d.minutes, 0)} minutes</span></h2>
+			<div class="week">
+				{#each p.week as d (d.day)}
+					<div class={[d.state === 'part' && 'part', (d.state === 'none' || d.state === 'ahead') && 'none', d.today && 'is-today']}>
+						<b class="num">{d.state === 'ahead' ? '' : d.minutes}</b><span class="sr">{d.state === 'ahead' ? 'not yet' : `${d.minutes} minutes,`} </span>{d.label}
+					</div>
+				{/each}
+			</div>
+		</section>
+		{#if device && device !== data.account?.timezone && kept !== `${device}|${data.account?.timezone}`}
+			<form class="sheet pad note zone" method="post" action="/settings?/practice" {@attach enhanced()}>
+				<b>This device is in {place(device)}.</b>Your days roll over at midnight in {place(data.account?.timezone ?? 'UTC')}.
+				<input type="hidden" name="timezone" value={device} />
+				<div class="links"><button class="btn">Use {place(device)}</button><button class="btn" type="button" onclick={keepZone}>Keep {place(data.account?.timezone ?? 'UTC')}</button></div>
+			</form>
 		{/if}
-	</section>
+	{:else}
+		<section class="sheet pad note">
+			<b>This practice is not being recorded.</b>With an account ZeroBeat keeps your minutes, your streak and your settings on every device. <a class="tl" href="/signin">Sign in</a>, or ask for an invitation.
+		</section>
+	{/if}
 </main>

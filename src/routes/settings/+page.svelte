@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { keep, settings } from '#lib/settings.svelte.ts';
 	import { DEFAULTS, LIMITS } from '#lib/settings.ts';
+	import { enhanced } from '#lib/enhance.ts';
 	import type { PageProps } from './$types';
 	import type { Sound } from '#lib/audio/player.ts';
 
-	let { data }: PageProps = $props();
+	let { data, form }: PageProps = $props();
 
 	const FIELDS: { name: keyof Sound; label: string; help: string; slider?: (value: number) => string }[] = [
 		{ name: 'wpm', label: 'Words per minute', help: 'Start with the speed you want to reach. Resist lowering it if you cannot copy every character.' },
@@ -44,6 +45,27 @@
 		{/each}
 		<p class="hint">{data.account ? 'Kept with your account.' : 'Kept in this browser.'} A change is heard within a few seconds if a lesson is playing.</p>
 	</section>
+	{#if data.account && data.practice}
+		<form class="sheet pad" method="post" action="?/practice" {@attach enhanced()}>
+			<h2 class="h3">Practice</h2>
+			<div class="set">
+				<label for="goal">Daily goal</label>
+				<select id="goal" name="goal">
+					{#each data.goals as minutes (minutes)}<option value={minutes} selected={minutes === data.practice.goal}>{minutes} minutes</option>{/each}
+				</select>
+				<small>A day counts toward your streak when you reach this. A new goal holds from today on.</small>
+			</div>
+			<div class="set">
+				<label for="timezone">Timezone</label>
+				<select id="timezone" name="timezone">
+					{#each data.timezones as zone (zone)}<option selected={zone === data.account.timezone}>{zone}</option>{/each}
+				</select>
+				<small>Your day rolls over at midnight here.</small>
+			</div>
+			{#if form?.error}<p class="problem" role="alert">{form.error}</p>{/if}
+			<div class="save"><button class="btn solid">Save</button>{#if form?.saved}<span role="status">Saved.</span>{/if}</div>
+		</form>
+	{/if}
 	<section class="sheet pad">
 		<h2 class="h3">About</h2>
 		<p class="hint">ZeroBeat teaches Morse code by ear. Voice acting by E3OF26S on voicebunny.com.</p>

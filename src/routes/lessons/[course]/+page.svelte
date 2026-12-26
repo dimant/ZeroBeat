@@ -2,6 +2,7 @@
 	import Photo from '#lib/Photo.svelte';
 	import Icon from '#lib/Icon.svelte';
 	import { LESSONS } from '#lib/morse/lessons.ts';
+	import { duration } from '#lib/streaks.ts';
 	import { isPlaying, toggle } from '#lib/player.svelte.ts';
 	import type { PageProps } from './$types';
 
@@ -21,7 +22,7 @@
 			<button aria-pressed={isPlaying(c.id, l.number)} aria-label="{isPlaying(c.id, l.number) ? 'Stop' : 'Play'} lesson {l.number}, {l.title}" onclick={() => toggle(c.id, l.number)}>
 				<span class="n num">{l.number}</span>
 				<span><strong>{l.title}</strong><em>{l.chars}</em></span>
-				<span class="st"><Icon name={isPlaying(c.id, l.number) ? 'stop' : 'play'} /></span>
+				<span class="st num">{#if data.spent[l.number] >= 60}<b>{duration(data.spent[l.number])}</b>{/if}<Icon name={isPlaying(c.id, l.number) ? 'stop' : 'play'} /></span>
 			</button>
 		{/each}
 	</div>

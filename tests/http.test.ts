@@ -97,6 +97,7 @@ describe('an account', () => {
 			/** Submits a form the way a browser without JavaScript does. */
 			post: (path: string, fields: Record<string, string> = {}, from = origin) =>
 				send(path, { method: 'POST', body: new URLSearchParams(fields), headers: { origin: from, 'content-type': 'application/x-www-form-urlencoded' } }),
+			json: (path: string, body: unknown) => send(path, { method: 'POST', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
 			put: (path: string, body: unknown) => send(path, { method: 'PUT', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
 			get cookie() {
 				return cookie;
@@ -120,7 +121,7 @@ describe('an account', () => {
 		expect(stored('ana')).toMatchObject({ daily_goal: 15, timezone: 'Europe/Sofia' });
 		expect(JSON.parse(stored('ana').settings!)).toEqual(JSON.parse(kept));
 		const home = await (await b.get('/')).text();
-		expect(home).toContain('Signed in as ana');
+		expect(home).toContain('0 of 15 minutes');
 		expect(home).toContain('Sign out');
 
 		// The link is spent.
@@ -174,6 +175,46 @@ describe('an account', () => {
 		expect((await visitor.put('/settings', { sound: { wpm: 40 } })).status).toBe(401);
 		expect(await (await visitor.get('/')).text()).not.toContain('Signed in as');
 		expect(JSON.parse(stored('ana').settings!).sound.wpm).toBe(30);
+	});
+
+	it('records practice for somebody signed in, and for nobody else', async () => {
+		const lesson = { course: 'beginner', lesson: 2, wpm: 15, farnsworth: 5 };
+		expect((await browser().json('/practice', lesson)).status).toBe(401);
+
+		const ben = browser();
+		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		expect((await ben.json('/practice', { course: 'nonsense', lesson: 2 })).status).toBe(400);
+		expect((await ben.json('/practice', 'nonsense')).status).toBe(400);
+
+		const opened = await (await ben.json('/practice', lesson)).json();
+		expect(opened.today).toBe(0);
+		await new Promise((done) => setTimeout(done, 1100));
+		// An hour is claimed; about a second passed.
+		const told = await (await ben.json('/practice', { ...lesson, id: opened.id, seconds: 3600 })).json();
+		expect(told.id).toBe(opened.id);
+		expect(told.today).toBeGreaterThanOrEqual(1);
+		expect(told.today).toBeLessThanOrEqual(6);
+
+		const home = await (await ben.get('/')).text();
+		expect(home).toContain('0 of 10 minutes');
+		expect(home).toContain('day streak');
+		expect(db.get<{ n: number }>("select count(*) as n from practice_days where user_id = (select id from users where username_key = 'ana')")!.n).toBe(0);
+		expect(await (await browser().get('/')).text()).not.toContain('day streak');
+	});
+
+	it('changes the daily goal and the timezone from Settings', async () => {
+		const ben = browser();
+		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		expect(await (await ben.get('/settings')).text()).toContain('Daily goal');
+		expect((await ben.post('/settings?/practice', { goal: '20', timezone: 'Asia/Tokyo' })).status).toBe(200);
+		expect(stored('ben')).toMatchObject({ daily_goal: 20, timezone: 'Asia/Tokyo' });
+		expect(await (await ben.get('/')).text()).toContain('of 20 minutes');
+		expect((await ben.post('/settings?/practice', { timezone: 'Mars/Olympus' })).status).toBe(400);
+		expect(stored('ben').timezone).toBe('Asia/Tokyo');
+
+		const visitor = browser();
+		expect((await visitor.post('/settings?/practice', { goal: '5' })).status).toBe(401);
+		expect(await (await visitor.get('/settings')).text()).not.toContain('Daily goal');
 	});
 
 	it('refuses a form sent from another site', async () => {
