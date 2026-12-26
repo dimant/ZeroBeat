@@ -10,7 +10,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 process.env.ZEROBEAT_DATA ??= join(homedir(), '.local/share/zerobeat');
-process.env.ZEROBEAT_URL ??= 'https://zerobeat.ts.diman.dev';
+process.env.ZEROBEAT_URL ??= 'https://zerobeat.diman.dev';
 const { adminLink, createLink, linkUrl } = await import('../src/lib/server/auth.ts');
 const [kind, argument] = process.argv.slice(2);
 

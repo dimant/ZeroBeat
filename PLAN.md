@@ -141,8 +141,8 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
       and its copy matched the live database table for table.
 - [x] The owner installed the hook as root on 26 December 2026. A restore from the nightly
       backup itself has not been tried.
-- [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
-      the `zerobeat-mockups` stack removed.
+- [x] Public at `zerobeat.diman.dev` since 26 December 2026, with the owner's go-ahead. The
+      hosting README is updated and the `zerobeat-mockups` stack is removed.
 - [x] `CLAUDE.md` and `README.md` for the project.
 - [x] The fonts' licence (OFL) beside them in `src/lib/assets/fonts/`; the voice clips are MP3 since
       phase 6. The photographs are WebP since phase 2; their originals

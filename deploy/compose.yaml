@@ -1,5 +1,6 @@
-# ZeroBeat: a Morse code trainer for the ear, rebuilt from the Android app. Private for now;
-# it becomes public at zerobeat.diman.dev once accounts and tracking are in (PLAN.md, phase 7).
+# ZeroBeat: a Morse code trainer for the ear, rebuilt from the Android app. Public: anybody
+# can use the trainer, and practice is recorded for accounts, which are by invitation. Also
+# answers at its private name.
 #
 # This file is kept in ~/src/ZeroBeat/deploy/ and copied to /opt/stacks/zerobeat/.
 #
@@ -19,9 +20,10 @@ services:
       PORT: "3000"
       # Inside the container; who gets in is decided by Traefik.
       HOST: 0.0.0.0
-      ORIGIN: https://zerobeat.ts.diman.dev
+      # The public name. Forms sent from the private one are trusted in vite.config.ts.
+      ORIGIN: https://zerobeat.diman.dev
       # What one-time links (invitations, password resets) start with.
-      ZEROBEAT_URL: https://zerobeat.ts.diman.dev
+      ZEROBEAT_URL: https://zerobeat.diman.dev
       # The database. Inside the container at the same path as outside.
       ZEROBEAT_DATA: /home/diman/.local/share/zerobeat
     volumes:
@@ -36,11 +38,13 @@ services:
     labels:
       - traefik.enable=true
       - traefik.http.routers.zerobeat.rule=Host(`zerobeat.ts.diman.dev`)
+      - traefik.http.routers.zerobeat-public.rule=Host(`zerobeat.diman.dev`)
+      - traefik.http.routers.zerobeat-public.entrypoints=public
       - traefik.http.services.zerobeat.loadbalancer.server.port=3000
-      - homepage.group=Private apps
+      - homepage.group=Public apps
       - homepage.name=ZeroBeat
-      - homepage.href=https://zerobeat.ts.diman.dev
-      - homepage.description=Morse code trainer for the ear · private
+      - homepage.href=https://zerobeat.diman.dev
+      - homepage.description=Morse code trainer for the ear · public, login for tracking
 
 networks:
   proxy:

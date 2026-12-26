@@ -1,4 +1,4 @@
-// Builds the app and puts it up at https://zerobeat.ts.diman.dev.
+// Builds the app and puts it up at https://zerobeat.diman.dev.
 //
 //   pnpm release
 //

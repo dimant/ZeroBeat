@@ -49,7 +49,8 @@ only when asked to, or when the conversation is plainly about shipping.
 - Sound must start inside a tap or key press, before anything is awaited.
 - The trainer is open to visitors. A page or endpoint that needs an account checks for it
   itself; `hooks.server.ts` does not.
-- Hosting follows `/opt/stacks/README.md`. The app is private; ask before making it public.
+- Hosting follows `/opt/stacks/README.md`. The app is public at `zerobeat.diman.dev` and
+  also answers at `zerobeat.ts.diman.dev`.
 - `/etc/backup-kit` is root-only and the owner's to change. Never read `env` or `password`
   there. After a change to `deploy/backup-kit-pre-hook` the owner installs it again.
 - Ask before committing or pushing unless told to in the conversation.

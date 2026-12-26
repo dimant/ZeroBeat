@@ -1,7 +1,8 @@
 # ZeroBeat
 
 Learn Morse code by ear. A web app, rebuilt from the Android app of 2017 (the tag
-`android-v4.5`). Running privately at <https://zerobeat.ts.diman.dev>.
+`android-v4.5`). Running at <https://zerobeat.diman.dev>, and at <https://zerobeat.ts.diman.dev> inside the
+private network.
 
 - `PRODUCT.md` says what it is and for whom. `PLAN.md` is the phased build plan and where
   the build stands. `mockups/` is the visual reference.
