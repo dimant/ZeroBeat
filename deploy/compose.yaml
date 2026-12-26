@@ -1,0 +1,42 @@
+# ZeroBeat: a Morse code trainer for the ear, rebuilt from the Android app. Private for now;
+# it becomes public at zerobeat.diman.dev once accounts and tracking are in (PLAN.md, phase 7).
+#
+# This file is kept in ~/src/ZeroBeat/deploy/ and copied to /opt/stacks/zerobeat/.
+#
+# The container holds no build of its own. Releases are made in ~/src/ZeroBeat with
+# `pnpm release`, which builds into ~/.local/share/zerobeat-app/<build>/, points `current` at it
+# and restarts this container. The folder is inside the container under the same path as outside.
+services:
+  zerobeat:
+    image: node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
+    container_name: zerobeat
+    restart: unless-stopped
+    # diman, so that the data it will keep stays his.
+    user: "1001:1001"
+    networks: [proxy]
+    command: ["node", "/home/diman/.local/share/zerobeat-app/current/index.js"]
+    environment:
+      PORT: "3000"
+      # Inside the container; who gets in is decided by Traefik.
+      HOST: 0.0.0.0
+      ORIGIN: https://zerobeat.ts.diman.dev
+    volumes:
+      - /home/diman/.local/share/zerobeat-app:/home/diman/.local/share/zerobeat-app:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.zerobeat.rule=Host(`zerobeat.ts.diman.dev`)
+      - traefik.http.services.zerobeat.loadbalancer.server.port=3000
+      - homepage.group=Private apps
+      - homepage.name=ZeroBeat
+      - homepage.href=https://zerobeat.ts.diman.dev
+      - homepage.description=Morse code trainer for the ear · private
+
+networks:
+  proxy:
+    external: true

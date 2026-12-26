@@ -1,0 +1,47 @@
+<script lang="ts">
+	import { DEFAULTS, LIMITS, keep, settings } from '#lib/settings.svelte.ts';
+	import type { Sound } from '#lib/audio/player.ts';
+
+	const FIELDS: { name: keyof Sound; label: string; help: string; slider?: (value: number) => string }[] = [
+		{ name: 'wpm', label: 'Words per minute', help: 'Start with the speed you want to reach. Resist lowering it if you cannot copy every character.' },
+		{ name: 'farnsworth', label: 'Farnsworth speed', help: 'Spacing between characters. Start at 5 to 7 and raise it until it equals the speed above.' },
+		{ name: 'groupSize', label: 'Group size', help: 'Lessons are usually taught at 5 characters a group. Lower it if 5 is too many to hold.' },
+		{ name: 'frequency', label: 'Tone frequency', help: 'Usually 700 to 800 hertz. Change it if characters are hard to tell apart.', slider: (v) => `${v} Hz` },
+		{ name: 'noise', label: 'Noise', help: 'A noise floor under the code, closer to a real band.', slider: (v) => (v ? `${v}%` : 'Off') }
+	];
+
+	/** A cleared or out-of-range number box goes back to something playable when it is left. */
+	function settle(name: keyof Sound) {
+		const [min, max] = LIMITS[name];
+		const value = Number(settings.sound[name]);
+		settings.sound[name] = Number.isFinite(value) && value ? Math.min(Math.max(Math.round(value), min), max) : DEFAULTS[name];
+		keep();
+	}
+</script>
+
+<svelte:head><title>Settings — ZeroBeat</title></svelte:head>
+
+<main class="settings">
+	<section class="sheet pad">
+		<h2 class="h3">Sound</h2>
+		{#each FIELDS as f (f.name)}
+			<div class="set">
+				<label for={f.name}>{f.label}</label>
+				{#if f.slider}
+					<div>
+						<input id={f.name} type="range" min={LIMITS[f.name][0]} max={LIMITS[f.name][1]} bind:value={settings.sound[f.name]} onchange={keep} />
+						<output for={f.name} class="num">{f.slider(settings.sound[f.name])}</output>
+					</div>
+				{:else}
+					<input id={f.name} type="number" inputmode="numeric" min={LIMITS[f.name][0]} max={LIMITS[f.name][1]} bind:value={settings.sound[f.name]} onchange={() => settle(f.name)} />
+				{/if}
+				<small>{f.help}</small>
+			</div>
+		{/each}
+		<p class="hint">Kept in this browser. A change is heard within a few seconds if a lesson is playing.</p>
+	</section>
+	<section class="sheet pad">
+		<h2 class="h3">About</h2>
+		<p class="hint">ZeroBeat teaches Morse code by ear. Voice acting by E3OF26S on voicebunny.com.</p>
+	</section>
+</main>

@@ -1,0 +1,128 @@
+# Build plan
+
+Builds the web app described in `PRODUCT.md`, looking like `mockups/`. The Android app it
+replaces is the tag `android-v4.5`. Set up like `~/src/100daysofpractice` on purpose: same
+layout, same release pattern, and its accounts copied, not redesigned.
+
+Each phase ends with the app released and something that can be tried on a phone. A box is
+ticked when the thing was seen working, not when it was written.
+
+```
+src/lib/morse/      the trainer: code table, timing, groups, courses. Pure, tested.
+src/lib/audio/      what makes sound in the browser (Web Audio). Thin, not unit-tested.
+src/lib/*.ts        rules: days, streaks, goals, encouragement. Pure, tested.
+src/lib/server/     db.ts (schema, migrations), auth.ts, practice.ts, admin.ts. SQL by hand.
+src/routes/         (public) sign-in, join · (app) practice, lessons, progress, settings · (admin)
+static/             voice clips, photographs, fonts. Nothing is loaded from other sites.
+deploy/             compose file (copied to /opt/stacks/zerobeat/) and the backup hook
+mockups/            visual reference (static), built by mockups/tools/build.mjs
+```
+
+## Rules
+
+- No ORM, component library, CSS framework or runtime dependency beyond the framework.
+- Every query names the user id; somebody else's rows are "not found". New queries get an
+  isolation test.
+- Practice time is credited by the server: never more than the time that passed since the
+  session's last report, whatever the browser claims.
+- Days are `YYYY-MM-DD` strings in the user's timezone; timestamps are UTC.
+- Streaks, totals and accuracy are computed from the recorded sessions, never stored.
+- Migrations are added to the end of `MIGRATIONS`; a released one is never edited.
+- Hosting follows the `hosting` skill and `/opt/stacks/README.md`. Private until phase 7.
+
+## Phase 0 · Repository
+
+- [x] Tag the Android app `android-v4.5`; work on the branch `web`.
+- [x] Product brief and mockups committed.
+- [x] Android sources removed from the tree; the voice clips and photographs kept, moved to
+      `static/`.
+- [x] SvelteKit project in place (Node adapter, strict TypeScript, vitest), `pnpm check` and
+      `pnpm test` pass.
+
+## Phase 1 · The trainer, for a visitor
+
+The riskiest part first: sound in a phone's browser.
+
+- [x] `morse/`: the 40 characters, PARIS timing with Farnsworth spacing, a real word space,
+      random groups, the ten lessons. Tests for the timing of known strings.
+- [x] `audio/`: a tone with a short ramp at both ends (no clicks), noise, the voice clips,
+      scheduled ahead of time so playback does not stutter.
+- [x] The four courses as in the Android app: Beginner, Intermediate, Advanced, Sending
+      Practice.
+- [x] Pages from the mockups: Practice (visitor), Courses, Lessons with the now-playing bar,
+      Settings for sound (kept in the browser for a visitor). Checked in desktop Chromium at
+      phone, iPad and desktop sizes, not yet on a phone.
+- [x] Released at `zerobeat.ts.diman.dev`; the mockup stack stays until phase 7.
+- [ ] **Tried on a real iPhone and Android phone**: starts on tap, no clicks, survives a
+      locked screen or does not. The answer decides whether the player needs the media
+      session work in phase 6.
+
+Done when: a visitor can pick a lesson and listen to it on a phone.
+
+## Phase 2 · Accounts
+
+- [ ] `db.ts`, `auth.ts`, sign-in, join, sign-out and `pnpm admin-link`, copied from 100 Days:
+      invitations, usernames, scrypt, no email.
+- [ ] Signed-out visitors keep the trainer; everything else asks them to sign in.
+- [ ] Sound settings saved per user. A visitor's settings are offered to their new account.
+- [ ] HTTP tests: redirects, cookies, headers, one user cannot read another's rows.
+
+Done when: an invited person can join, sign in on two devices and find the same settings.
+
+## Phase 3 · Practice tracking
+
+- [ ] `practice_sessions`: user, day, course, lesson, speed, seconds credited. The browser
+      reports every 15 seconds and when the page is left; the server caps what it credits.
+- [ ] Daily goal, streak, longest streak, days practised, total time (`streaks.ts`, tested
+      across timezones and day boundaries).
+- [ ] Practice shows today's minutes, the streak and the week; Lessons shows minutes per
+      lesson; the first screen resumes the last lesson.
+- [ ] Timezone prompt when the device's zone differs from the saved one.
+
+Done when: ten minutes of listening shows as ten minutes, and the next day extends the streak.
+
+## Phase 4 · Copy mode
+
+- [ ] A round of groups: hear, type, see what was wrong. Works with a phone's keyboard and a
+      real one.
+- [ ] `copy_answers`: per group, what was sent and what was typed. Accuracy per character and
+      per lesson comes from these.
+- [ ] Copy mode counts toward the day's minutes.
+
+Done when: a round can be finished on a phone and its score is still there tomorrow.
+
+## Phase 5 · Encouragement
+
+- [ ] The session summary after stopping.
+- [ ] Progress: the last five weeks, accuracy per character, "Lately".
+- [ ] `lately.ts`: the notes, as plain statements of what happened (goal met, streak lengths,
+      a lesson's accuracy passing a mark, the character missed most). No praise for small
+      things, nothing about days missed.
+
+Done when: every sentence the app can say has a test that produces it.
+
+## Phase 6 · Finish
+
+- [ ] Admin: usage, people, invite and reset links.
+- [ ] Settings: password, export, delete account.
+- [ ] Lock-screen playback and media controls, if phase 1 showed they are needed and possible.
+- [ ] Keyboard and screen reader pass over every page; reduced motion.
+- [ ] Each screen compared with its mockup on a phone, an iPad and a desktop.
+
+## Phase 7 · Public
+
+- [ ] Backup: `scripts/backup.mjs` and the backup-kit hook, restored once from real data.
+- [ ] The public router for `zerobeat.diman.dev` (ask first), the hosting README updated,
+      the `zerobeat-mockups` stack removed.
+- [ ] `CLAUDE.md` and `README.md` for the project.
+- [ ] The fonts' licence (OFL) beside them in `static/fonts/`; the photographs and voice
+      clips converted to smaller formats (PNG and WAV for now, 4 MB in all).
+
+## Open questions
+
+- Sending Practice leaves 1.5 times the group's length to key it back. The Android app
+  meant 2 times and, through a bug, gave 1.
+
+- Do the ten lessons and their titles stay exactly as they are? (Assumed yes.)
+- Default daily goal: 10 minutes, chosen when joining. (Assumed.)
+- A Copy mode round: 20 groups. (Assumed.)
