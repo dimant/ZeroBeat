@@ -1,7 +1,7 @@
 // What is playing, for every page: the lesson goes on while the learner moves around the app.
 // For somebody signed in it also tells the server, so the minutes count.
 import { invalidateAll } from '$app/navigation';
-import { audioTime, play } from './audio/player.ts';
+import { audioTime, play, retune } from './audio/player.ts';
 import { lesson, type CourseId } from './morse/lessons.ts';
 import { keep, settings } from './settings.svelte.ts';
 
@@ -28,6 +28,9 @@ let queue: Promise<void> = Promise.resolve();
 let what: { course: string; lesson: number } = { course: 'beginner', lesson: 1 };
 let copying = false;
 
+/** A lesson is timed by the sound that was played; Copy mode, where the learner types in silence, by the clock. */
+const now = () => (copying ? performance.now() / 1000 : audioTime());
+
 /** Whether somebody is signed in: only then is practice recorded. */
 export function track(on: boolean) {
 	tracked = on;
@@ -36,7 +39,7 @@ export function track(on: boolean) {
 /** Reports the sound played since the last report. `last` closes the stretch of practice. */
 function tell(opening: boolean, last = false, most = Infinity) {
 	if (!tracked) return;
-	const at = audioTime();
+	const at = now();
 	// Whole seconds are reported; the fraction waits for the next report, so nothing is lost.
 	const heard = opening ? owed : Math.min(Math.max(0, at - mark), most) + owed;
 	const seconds = opening ? 0 : Math.floor(heard);
@@ -85,7 +88,7 @@ export function copyBegin(number: number) {
 
 /** After each group. */
 export function copyBeat() {
-	if (copying && audioTime() - mark >= 10) tell(false, false, MOST_PER_GROUP);
+	if (copying && now() - mark >= 10) tell(false, false, MOST_PER_GROUP);
 }
 
 export function copyEnd() {
@@ -118,7 +121,7 @@ export function start(courseId: CourseId, number: number) {
 	settings.course = courseId;
 	settings.lesson = number;
 	keep();
-	stop = play(courseId, chosen.chars, () => settings.sound);
+	stop = play(courseId, chosen.chars, () => settings.sound, { title: `${chosen.number} · ${chosen.title}` }, halt);
 	began = Date.now();
 	player.seconds = 0;
 	player.stopped = null;
@@ -138,3 +141,8 @@ export const isPlaying = (courseId: CourseId, number: number) => player.playing 
 
 /** 134 → "2:14". */
 export const clockTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+/** For Settings: a changed speed, tone or noise is heard at once. */
+export function retuned() {
+	if (player.playing) retune();
+}

@@ -124,8 +124,10 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 - [x] Settings: change password, export everything as JSON, delete account.
 - [x] Voice clips as MP3 (360 KB in all instead of 2.4 MB); the WAV originals are in
       `assets/voice/`.
-- [ ] Lock-screen playback and media controls, once it is known from a real phone whether a
-      lesson keeps playing with the screen locked.
+- [x] Lock-screen playback: a lesson stopped when the phone locked (reported from a real
+      phone, 26 December 2026). It is now rendered a minute at a time into a sound file and
+      played by a media element, with the lesson's title and a pause button on the lock screen.
+      Checked in desktop Chromium. Not yet confirmed on the phone.
 - [ ] Keyboard and screen reader pass over every page; reduced motion.
 - [ ] Each screen compared with its mockup on a phone, an iPad and a desktop.
 - [ ] Long caching for photographs, clips and fonts (they are revalidated on every visit now).

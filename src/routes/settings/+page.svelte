@@ -1,11 +1,18 @@
 <script lang="ts">
-	import { keep, settings } from '#lib/settings.svelte.ts';
+	import { retuned } from '#lib/player.svelte.ts';
+	import { keep as store, settings } from '#lib/settings.svelte.ts';
 	import { DEFAULTS, LIMITS } from '#lib/settings.ts';
 	import { enhanced } from '#lib/enhance.ts';
 	import type { PageProps } from './$types';
 	import type { Sound } from '#lib/audio/player.ts';
 
 	let { data, form }: PageProps = $props();
+
+	/** Keeps the settings and, if a lesson is playing, plays it with them from now on. */
+	function keep() {
+		store();
+		retuned();
+	}
 	const errorFor = (field: string) => (form && 'field' in form && form.field === field ? form.error : null);
 
 	const FIELDS: { name: keyof Sound; label: string; help: string; slider?: (value: number) => string }[] = [
@@ -44,7 +51,7 @@
 				<small>{f.help}</small>
 			</div>
 		{/each}
-		<p class="hint">{data.account ? 'Kept with your account.' : 'Kept in this browser.'} A change is heard within a few seconds if a lesson is playing.</p>
+		<p class="hint">{data.account ? 'Kept with your account.' : 'Kept in this browser.'} A change is heard at once if a lesson is playing.</p>
 	</section>
 	{#if data.account && data.practice}
 		<form class="sheet pad" method="post" action="?/practice" {@attach enhanced()}>

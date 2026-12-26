@@ -26,7 +26,8 @@ export default defineConfig({
 					'style-src': ['self'],
 					'style-src-attr': ['unsafe-inline'],
 					'img-src': ['self', 'data:'],
-					'media-src': ['self'],
+					// blob: lessons are rendered into sound files in memory (src/lib/audio/player.ts).
+					'media-src': ['self', 'blob:'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
 					'form-action': ['self'],
