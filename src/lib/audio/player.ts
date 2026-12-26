@@ -261,7 +261,8 @@ export function play(course: CourseId, chars: string, sound: () => Sound, about:
 			title: about.title,
 			artist: at.title,
 			album: 'ZeroBeat',
-			artwork: [{ src: `/img/${at.photo}-960.webp`, sizes: '960x540', type: 'image/webp' }]
+			// Square and JPEG: what every phone's lock screen can show sharply.
+			artwork: [{ src: `/img/${at.photo}-cover.jpg`, sizes: '512x512', type: 'image/jpeg' }]
 		});
 		navigator.mediaSession.setActionHandler('pause', () => interrupted?.());
 		navigator.mediaSession.setActionHandler('stop', () => interrupted?.());

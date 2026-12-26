@@ -61,8 +61,8 @@ describe('a visitor', () => {
 
 describe('what the pages load', () => {
 	it('is all served by the app: every voice clip, photograph and font', async () => {
-		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.mp3`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`]), '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
-		expect(files).toHaveLength(52);
+		const files = [...Object.values(SPOKEN).map((n) => `/voice/${n}.mp3`), ...COURSES.flatMap((c) => [`/img/${c.photo}-480.webp`, `/img/${c.photo}-960.webp`, `/img/${c.photo}-cover.jpg`]), '/icon-180.png', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest', '/fonts/libre-franklin-latin.woff2', '/fonts/old-standard-tt-400-latin.woff2', '/fonts/old-standard-tt-700-latin.woff2', '/favicon.svg'];
+		expect(files).toHaveLength(60);
 		for (const file of files) expect((await get(file)).status, file).toBe(200);
 	});
 	it('names no other site', async () => {
