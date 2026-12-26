@@ -127,7 +127,8 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 - [x] Lock-screen playback: a lesson stopped when the phone locked (reported from a real
       phone, 26 December 2026). It is now rendered a minute at a time into a sound file and
       played by a media element, with the lesson's title and a pause button on the lock screen.
-      Checked in desktop Chromium. Not yet confirmed on the phone.
+      Confirmed on the owner's phone the same day: it plays with the screen locked and the
+      cover is sharp.
 - [ ] Keyboard and screen reader pass over every page; reduced motion.
 - [ ] Each screen compared with its mockup on a phone, an iPad and a desktop.
 - [ ] Long caching for photographs, clips and fonts (they are revalidated on every visit now).
