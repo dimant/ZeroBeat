@@ -32,7 +32,8 @@ export default defineConfig({
 					'media-src': ['self', 'blob:'],
 					'object-src': ['none'],
 					'base-uri': ['self'],
-					'form-action': ['self'],
+					// Signing out is a form, and ends at the sign-in service and back here.
+					'form-action': ['self', 'https://auth.diman.dev'],
 					'frame-ancestors': ['none']
 				}
 			}

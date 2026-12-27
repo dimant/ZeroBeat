@@ -89,7 +89,15 @@ const MIGRATIONS = [
 		heard integer not null default 0,
 		correct integer not null default 0,
 		primary key (user_id, char)
-	) without rowid;`
+	) without rowid;`,
+	`-- People sign in with their diman.dev account. sub is the sign-in service's name for a
+	-- person. Passwords, sessions, one-time links and locks are the service's now, and go.
+	alter table users add column sub text;
+	create unique index users_sub on users (sub) where sub is not null;
+	alter table users drop column password_hash;
+	alter table users drop column is_locked;
+	drop table sessions;
+	drop table invites`
 ];
 
 const version = () => (db.prepare('pragma user_version').get() as { user_version: number }).user_version;

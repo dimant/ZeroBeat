@@ -1,13 +1,15 @@
-// What an account keeps besides its login: the sound settings, the lesson the learner was on,
+// What an account keeps: the sound settings, the lesson the learner was on,
 // and the daily goal. Every query names the user id.
 import { isTimezone } from '../days.ts';
 import { clean, goalOrDefault, parse, type Settings } from '../settings.ts';
-import { checkPassword, endSessions, hashPassword, verifyPassword } from './auth.ts';
 import { all, get, run } from './db.ts';
 
 export function settingsOf(userId: number): Settings {
 	return parse(get<{ settings: string | null }>('select settings from users where id = ?', userId)?.settings);
 }
+
+/** Whether the account has settings of its own yet. A new one has none until the first are saved. */
+export const hasSettings = (userId: number): boolean => get<{ n: number }>('select count(*) as n from users where id = ? and settings is not null', userId)!.n === 1;
 
 /** Saves what a browser sent, after bringing it into range. Returns what was saved. */
 export function saveSettings(userId: number, given: unknown): Settings {
@@ -35,24 +37,6 @@ export function setTimezone(userId: number, timezone: unknown): boolean {
 
 export const timezones = (): string[] => ['UTC', ...Intl.supportedValuesOf('timeZone').filter((zone) => zone !== 'UTC')];
 
-export type AccountError = { field: 'current' | 'password' | 'confirm' | 'delete'; error: string };
-
-const hashOf = (userId: number) => get<{ password_hash: string }>('select password_hash from users where id = ?', userId)?.password_hash ?? null;
-
-/**
- * Changes the password. The user's other sessions end; the one named by `keepToken`, the browser
- * that made the change, stays signed in.
- */
-export async function changePassword(userId: number, current: string, password: string, confirm: string, keepToken?: string): Promise<AccountError | null> {
-	if (!(await verifyPassword(current, hashOf(userId)))) return { field: 'current', error: 'That is not your current password.' };
-	const wrong = checkPassword(password);
-	if (wrong) return { field: 'password', error: wrong.error };
-	if (password !== confirm) return { field: 'confirm', error: 'The two new passwords do not match.' };
-	run('update users set password_hash = ? where id = ?', await hashPassword(password), userId);
-	endSessions(userId, keepToken);
-	return null;
-}
-
 /** Everything the account holds, for the download. */
 export function exportData(userId: number) {
 	const user = get<{ username: string; timezone: string; joined_on: string; daily_goal: number; settings: string | null }>(
@@ -68,9 +52,8 @@ export function exportData(userId: number) {
 	};
 }
 
-/** Deletes the account and everything it owns, at once. Needs the password. */
-export async function deleteAccount(userId: number, password: string): Promise<AccountError | null> {
-	if (!(await verifyPassword(password, hashOf(userId)))) return { field: 'delete', error: 'That is not your password. Nothing was deleted.' };
-	run('delete from users where id = ?', userId); // practice, rounds, sessions and links go with it
-	return null;
-}
+/**
+ * Deletes everything the app keeps for the person, at once: the row, the practice, the Copy
+ * mode results. Their diman.dev account is not touched; it is not kept here.
+ */
+export const deleteAccount = (userId: number) => run('delete from users where id = ?', userId).changes > 0;

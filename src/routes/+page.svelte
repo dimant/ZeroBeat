@@ -104,7 +104,7 @@
 		{/if}
 	{:else}
 		<section class="sheet pad note">
-			<b>This practice is not being recorded.</b>With an account ZeroBeat keeps your minutes, your streak and your settings on every device. <a class="tl" href="/signin">Sign in</a>, or ask for an invitation.
+			<b>This practice is not being recorded.</b>With an account ZeroBeat keeps your minutes, your streak and your settings on every device. <a class="tl" href="/auth/login" data-sveltekit-reload>Sign in</a> with your diman.dev account, or ask for an invitation.
 		</section>
 	{/if}
 </main>

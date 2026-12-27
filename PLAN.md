@@ -156,3 +156,13 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
 - Do the ten lessons and their titles stay exactly as they are? (Assumed yes.)
 - Default daily goal: 10 minutes, chosen when joining. (Assumed.)
 - A Copy mode round: 20 groups. (Assumed.)
+
+## Sign-in through the diman.dev account (2026-12-27)
+
+- [x] People sign in at the sign-in service (`~/src/diman-oauth`). The password form, the join
+      and reset links, the lock, the sessions table and the two link commands are gone;
+      migration 4 drops what they kept.
+- [x] A visitor's settings in the browser become the account's the first time they sign in.
+- [ ] A new account's day starts in UTC until the person picks their timezone on the Practice
+      page; the join form used to take the browser's.
+

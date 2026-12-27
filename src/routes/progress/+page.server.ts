@@ -4,6 +4,6 @@ import type { PageServerLoad } from './$types';
 
 /** Progress is an account's: a visitor has none to show. */
 export const load: PageServerLoad = ({ locals }) => {
-	if (!locals.user || !locals.today) redirect(303, '/signin?next=/progress');
+	if (!locals.user || !locals.today) redirect(303, '/auth/login?next=/progress');
 	return { progress: progress(locals.user.id, locals.today) };
 };

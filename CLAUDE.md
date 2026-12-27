@@ -2,7 +2,8 @@
 
 A web app that teaches Morse code by ear, rebuilt from the Android app of 2017 (the tag
 `android-v4.5`). SvelteKit on Node, one SQLite file, no runtime dependencies. It is set up
-like `~/src/100daysofpractice`, and its accounts code is copied from there.
+like `~/src/100daysofpractice`. People sign in with their diman.dev account (`~/src/diman-oauth`):
+no passwords, sessions or invitations are kept here (README, "Signing in").
 
 Read `PRODUCT.md` for what it is and whom it is for, and `PLAN.md` for the phases and where
 the build stands. `mockups/` is the visual reference; edit `mockups/tools/build.mjs`, not
@@ -16,11 +17,10 @@ pnpm check        # types
 pnpm test         # builds, then runs every test, the HTTP ones against the build
 pnpm release      # check, test, build, swap the live build; rolls back if it does not answer
 pnpm backup       # a consistent copy of the production database
-pnpm invite-link  # prints a one-time link; writes to the production database
-pnpm admin-link   # the same, for an administrator
+pnpm link-account # ties an account from before to a person at the sign-in service; writes to the production database
 ```
 
-`pnpm release`, `pnpm backup` and the two link commands act on production. Run a release
+`pnpm release`, `pnpm backup` and `pnpm link-account` act on production. Run a release
 only when asked to, or when the conversation is plainly about shipping.
 
 ## Layout
@@ -47,6 +47,8 @@ only when asked to, or when the conversation is plainly about shipping.
 - Everything the app says about practice goes in `lately.ts` with a test that produces it.
   Plain statements: no praise for small things, no badges, nothing about missed days.
 - Sound must start inside a tap or key press, before anything is awaited.
+- Signing in is the sign-in service's: `sso.ts` and `auth.ts`. Do not add a way in beside it.
+  Who is an administrator is the role `admin` there, read at every request.
 - The trainer is open to visitors. A page or endpoint that needs an account checks for it
   itself; `hooks.server.ts` does not.
 - Hosting follows `/opt/stacks/README.md`. The app is public at `zerobeat.diman.dev` and

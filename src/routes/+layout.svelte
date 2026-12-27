@@ -10,7 +10,7 @@
 
 	let { children, data }: LayoutProps = $props();
 	onMount(() => {
-		restore(data.account?.settings ?? null);
+		restore(data.account?.settings ?? null, data.account?.isNew ?? false);
 		track(data.account !== null);
 	});
 
@@ -29,9 +29,10 @@
 <header class="top">
 	<a class="brand" href="/"><Icon name="logo" />ZeroBeat</a>
 	{#if data.account}
-		<form class="who" method="post" action="/signout"><span>{data.account.username}</span><button>Sign out</button></form>
-	{:else if path !== '/signin'}
-		<a class="who" href="/signin">Sign in</a>
+		<form class="who" method="post" action="/auth/logout"><span>{data.account.username}</span><button>Sign out</button></form>
+	{:else}
+		<!-- Answered by the server, which sends the browser on to the sign-in service. -->
+		<a class="who" href="/auth/login?next={encodeURIComponent(path)}" data-sveltekit-reload>Sign in</a>
 	{/if}
 </header>
 

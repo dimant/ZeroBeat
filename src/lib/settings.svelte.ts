@@ -18,7 +18,7 @@ export const shown = (): Settings => (restored ? settings : ((page.data.account?
 
 const adopt = (from: Settings) => Object.assign(settings, { ...from, sound: { ...from.sound } });
 
-/** What this browser kept as a visitor, as text, for the form that makes an account. */
+/** What this browser kept as a visitor, as text. */
 export function kept(): string {
 	try {
 		return localStorage.getItem(KEY) ?? '';
@@ -27,11 +27,17 @@ export function kept(): string {
 	}
 }
 
-/** Called once the page is in the browser: the account's settings, or what this browser kept. */
-export function restore(account: Settings | null) {
+/**
+ * Called once the page is in the browser: the account's settings, or what this browser kept.
+ * Somebody who has just signed in for the first time (`isNew`) keeps what they had set as a
+ * visitor: it becomes their account's.
+ */
+export function restore(account: Settings | null, isNew = false) {
 	signedIn = account !== null;
-	adopt(account ?? parse(kept()));
+	const brought = account && isNew ? kept() : '';
+	adopt(brought ? parse(brought) : (account ?? parse(kept())));
 	restored = true;
+	if (brought) keep();
 }
 
 let pending: ReturnType<typeof setTimeout> | undefined;

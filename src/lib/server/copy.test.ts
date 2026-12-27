@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ROUND } from '../copy.ts';
-import { PASSWORD, freshDatabase } from './testing.ts';
+import { freshDatabase } from './testing.ts';
 
 let auth: typeof import('./auth.ts');
 let copy: typeof import('./copy.ts');
@@ -17,13 +17,10 @@ beforeAll(async () => {
 	copy = await import('./copy.ts');
 	practice = await import('./practice.ts');
 	db = await import('./db.ts');
-	const join = async (name: string) => {
-		const user = await auth.redeem(auth.createLink('invite'), name, PASSWORD, 'UTC');
-		if ('error' in user) throw new Error(user.error);
-		return user.id;
-	};
-	ana = await join('ana');
-	ben = await join('ben');
+	// As somebody who signed in with their diman.dev account for the first time.
+	const join = (name: string) => auth.userFor({ sub: `sub-${name}`, username: name, roles: ['member'] }).id;
+	ana = join('ana');
+	ben = join('ben');
 });
 beforeEach(() => {
 	db.run('delete from copy_rounds');

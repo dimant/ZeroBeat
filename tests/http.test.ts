@@ -5,12 +5,15 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { serveProvider } from '@dimant/oauth-client/testing';
 import { COURSES } from '../src/lib/morse/lessons.ts';
 
 let server: ChildProcess;
 let origin: string;
-let auth: typeof import('../src/lib/server/auth.ts');
 let db: typeof import('../src/lib/server/db.ts');
+/** The sign-in service, as far as the app can tell: it runs here and signs people in as whoever the test says. */
+let provider: Awaited<ReturnType<typeof serveProvider>>;
+const SECRET = 'a-client-secret-for-the-tests';
 
 const freePort = () =>
 	new Promise<number>((resolve) => {
@@ -23,12 +26,12 @@ const freePort = () =>
 beforeAll(async () => {
 	const port = await freePort();
 	origin = `http://localhost:${port}`;
-	// This process opens the same database, to make links and look at what was stored.
+	// This process opens the same database, to look at what was stored.
 	process.env.ZEROBEAT_DATA = mkdtempSync(join(tmpdir(), 'zerobeat-http-'));
-	process.env.ZEROBEAT_URL = origin;
-	auth = await import('../src/lib/server/auth.ts');
 	db = await import('../src/lib/server/db.ts');
-	server = spawn('node', ['build'], { env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin }, stdio: 'ignore' });
+	provider = await serveProvider({ clientId: 'zerobeat', clientSecret: SECRET, redirectUri: `${origin}/auth/callback` });
+	const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', ORIGIN: origin, AUTH_ISSUER: provider.issuer, AUTH_CLIENT_SECRET: SECRET, AUTH_COOKIE_SECRET: 'a cookie secret of at least 32 characters', AUTH_ADMIN_URL: 'https://people.example/admin' };
+	server = spawn('node', ['build'], { env, stdio: 'ignore' });
 	for (let i = 0; i < 100; i++) {
 		if (await fetch(`${origin}/healthz`).then((r) => r.ok, () => false)) return;
 		await new Promise((r) => setTimeout(r, 100));
@@ -36,7 +39,10 @@ beforeAll(async () => {
 	throw new Error('The built app did not start. Run `pnpm build` first.');
 }, 30_000);
 
-afterAll(() => void server?.kill());
+afterAll(() => {
+	server?.kill();
+	provider?.close();
+});
 
 const get = (path: string) => fetch(origin + path, { redirect: 'manual', headers: { accept: 'text/html' } });
 
@@ -92,19 +98,20 @@ describe('what the pages load', () => {
 });
 
 describe('an account', () => {
-	const PASSWORD = 'correct horse battery';
-
-	/** A browser: keeps the session cookie and does not follow redirects. */
+	/** A browser: keeps its cookies and does not follow redirects. */
 	function browser() {
-		let cookie = '';
+		const jar = new Map<string, string>();
 		const send = async (path: string, init: RequestInit = {}) => {
+			const cookie = [...jar].map(([name, value]) => `${name}=${value}`).join('; ');
 			const response = await fetch(origin + path, { redirect: 'manual', ...init, headers: { cookie, accept: 'text/html', ...init.headers } });
 			for (const set of response.headers.getSetCookie()) {
-				if (set.startsWith('session=')) cookie = set.includes('Max-Age=0') || set.startsWith('session=;') ? '' : set.split(';')[0];
+				const [name, value] = set.split(';')[0].split(/=(.*)/s);
+				if (value === '' || /max-age=0/i.test(set)) jar.delete(name);
+				else jar.set(name, value);
 			}
 			return response;
 		};
-		return {
+		const self = {
 			get: (path: string) => send(path),
 			/** Submits a form the way a browser without JavaScript does. */
 			post: (path: string, fields: Record<string, string> = {}, from = origin) =>
@@ -112,66 +119,77 @@ describe('an account', () => {
 			/** As `fetch` in the page does: it does not ask for a page. */
 			json: (path: string, body: unknown) => send(path, { method: 'POST', body: JSON.stringify(body), headers: { origin, accept: '*/*', 'content-type': 'application/json' } }),
 			put: (path: string, body: unknown) => send(path, { method: 'PUT', body: JSON.stringify(body), headers: { origin, 'content-type': 'application/json' } }),
-			get cookie() {
-				return cookie;
-			}
+			/**
+			 * Signs in with the diman.dev account: off to the sign-in service, which here says yes
+			 * at once to being `name` with these roles, and back with its answer.
+			 */
+			async signIn(name: string, roles = ['member'], next = '/', path = `/auth/login?next=${encodeURIComponent(next)}`) {
+				const sent = await send(path);
+				expect(sent.status).toBe(302);
+				expect(sent.headers.get('location')).toMatch(new RegExp(`^${provider.issuer}/oauth/authorize\\?`));
+				provider.person = { sub: `sub-${name}`, username: name, name, roles };
+				const back = provider.callbackFor(sent.headers.get('location')!);
+				return send(back.pathname + back.search);
+			},
+			jar
 		};
+		return self;
 	}
-	const invite = () => auth.linkUrl(auth.createLink('invite')).replace(origin, '');
-	const stored = (username: string) => db.get<{ settings: string | null; daily_goal: number; timezone: string }>('select * from users where username_key = ?', username)!;
+	const stored = (username: string) => db.get<{ sub: string; settings: string | null; daily_goal: number; timezone: string }>('select * from users where username_key = ?', username)!;
 
-	it('is made from an invite link, with the goal chosen and what the browser kept as a visitor', async () => {
+	it('is made the first time somebody signs in with their diman.dev account', async () => {
 		const b = browser();
-		const link = invite();
-		expect(await (await b.get(link)).text()).toContain('Make your account');
-
-		const kept = JSON.stringify({ sound: { wpm: 24, farnsworth: 9, frequency: 650, groupSize: 4, noise: 10 }, course: 'advanced', lesson: 3 });
-		const joined = await b.post(link, { username: 'ana', password: PASSWORD, timezone: 'Europe/Sofia', goal: '15', kept });
-		expect(joined.status).toBe(303);
-		expect(joined.headers.get('location')).toBe('/');
-		expect(b.cookie).toMatch(/^session=/);
-
-		expect(stored('ana')).toMatchObject({ daily_goal: 15, timezone: 'Europe/Sofia' });
-		expect(JSON.parse(stored('ana').settings!)).toEqual(JSON.parse(kept));
 		const home = await (await b.get('/')).text();
-		expect(home).toContain('0 of 15 minutes');
-		expect(home).toContain('Sign out');
+		expect(home).toContain('href="/auth/login');
+		expect(home).toContain('This practice is not being recorded.');
 
-		// The link is spent.
-		expect(await (await browser().get(link)).text()).toContain('This link no longer works');
-		expect((await browser().post(link, { username: 'eve', password: PASSWORD })).status).toBe(410);
+		const back = await b.signIn('ana');
+		expect(back.status).toBe(302);
+		expect(back.headers.get('location')).toBe('/');
+		// The row is made with the first page they open.
+		const signedIn = await (await b.get('/')).text();
+		expect(stored('ana')).toMatchObject({ sub: 'sub-ana', daily_goal: 10, timezone: 'UTC' });
+		expect(signedIn).toContain('0 of 10 minutes');
+		expect(signedIn).toContain('Sign out');
+		expect(signedIn).toContain('action="/auth/logout"');
 	});
 
-	it('does not choke on rubbish kept by the browser', async () => {
-		for (const [name, kept] of [['rubbish1', 'not json'], ['rubbish2', '{"sound":'], ['rubbish3', '[1,2]']]) {
-			const joined = await browser().post(invite(), { username: name, password: PASSWORD, kept, goal: '999' });
-			expect(joined.status, kept).toBe(303);
-			expect(stored(name).daily_goal).toBe(10);
-		}
-	});
-
-	it('says what is wrong with a username or password without using up the link', async () => {
+	it('keeps the sign-in in a cookie that scripts cannot read, and nothing of it in the database', async () => {
 		const b = browser();
-		const link = invite();
-		const short = await b.post(link, { username: 'ben', password: 'short' });
-		expect(short.status).toBe(400);
-		expect(await short.text()).toContain('too short');
-		const taken = await b.post(link, { username: 'ANA', password: PASSWORD });
-		expect(await taken.text()).toContain('That username is taken.');
-		expect((await b.post(link, { username: 'ben', password: PASSWORD })).status).toBe(303);
+		const sent = await b.get('/auth/login');
+		expect(sent.headers.getSetCookie().join()).toMatch(/auth_pending=[^;]+;.*HttpOnly/i);
+		provider.person = { sub: 'sub-ana', username: 'ana', roles: ['member'] };
+		const back = provider.callbackFor(sent.headers.get('location')!);
+		const done = await b.get(back.pathname + back.search);
+		expect(done.headers.getSetCookie().join()).toMatch(/auth=[^;]+;.*HttpOnly.*SameSite=Lax/i);
+		const tables = db.all<{ name: string }>("select name from sqlite_master where type = 'table'").map((t) => t.name);
+		expect(tables).not.toContain('sessions');
+	});
+
+	it('has no way in of its own any more', async () => {
+		for (const path of ['/signin', '/join/abc', '/signout']) expect((await get(path)).status, path).toBe(404);
+		expect((await browser().post('/signin', { username: 'ana', password: 'correct horse battery' })).status).toBe(404);
+		// An answer from the sign-in service that nobody asked for signs nobody in.
+		const b = browser();
+		provider.person = { sub: 'sub-ana', username: 'ana', roles: ['member'] };
+		const asked = await browser().get('/auth/login');
+		const back = provider.callbackFor(asked.headers.get('location')!);
+		expect((await b.get(back.pathname + back.search)).status).toBe(400);
+		expect(await (await b.get('/')).text()).not.toContain('Sign out');
+		// Nor does a cookie that was not made here.
+		const forged = await fetch(origin + '/', { headers: { cookie: 'auth=forged', accept: 'text/html' } });
+		expect(await forged.text()).not.toContain('Sign out');
 	});
 
 	it('signs in on a second device and finds the same settings there', async () => {
 		const phone = browser();
-		expect((await phone.post('/signin', { username: 'ana', password: 'wrong password!' })).status).toBe(400);
-		expect((await phone.post('/signin', { username: 'ana', password: PASSWORD })).status).toBe(303);
-
+		await phone.signIn('ana');
 		const saved = await phone.put('/settings', { sound: { wpm: 30, farnsworth: 30, frequency: 5000, groupSize: 5, noise: 0 }, course: 'sending', lesson: 8 });
 		expect(saved.status).toBe(200);
 		expect((await saved.json()).sound).toMatchObject({ wpm: 30, frequency: 1000 });
 
 		const laptop = browser();
-		await laptop.post('/signin', { username: 'ana', password: PASSWORD });
+		await laptop.signIn('ana');
 		const home = await (await laptop.get('/')).text();
 		expect(home).toContain('Lake Erie Swing'); // lesson 8
 		expect(home).toContain('30 wpm');
@@ -179,14 +197,13 @@ describe('an account', () => {
 
 	it('keeps one person’s settings from another, and from a visitor', async () => {
 		const ben = browser();
-		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		await ben.signIn('ben');
 		expect(await (await ben.get('/')).text()).toContain('Telegraph Boy');
 		await ben.put('/settings', { sound: { wpm: 12 }, course: 'beginner', lesson: 2 });
 		expect(JSON.parse(stored('ana').settings!).sound.wpm).toBe(30);
 
 		const visitor = browser();
 		expect((await visitor.put('/settings', { sound: { wpm: 40 } })).status).toBe(401);
-		expect(await (await visitor.get('/')).text()).not.toContain('Signed in as');
 		expect(JSON.parse(stored('ana').settings!).sound.wpm).toBe(30);
 	});
 
@@ -195,7 +212,7 @@ describe('an account', () => {
 		expect((await browser().json('/practice', lesson)).status).toBe(401);
 
 		const ben = browser();
-		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		await ben.signIn('ben');
 		expect((await ben.json('/practice', { course: 'nonsense', lesson: 2 })).status).toBe(400);
 		expect((await ben.json('/practice', 'nonsense')).status).toBe(400);
 
@@ -220,7 +237,7 @@ describe('an account', () => {
 		expect((await browser().json('/copy', { lesson: 1, sent: 'tean', typed: 'tean' })).status).toBe(401);
 
 		const ben = browser();
-		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		await ben.signIn('ben');
 		expect(await (await ben.get('/copy')).text()).toContain('counts toward today');
 		expect((await ben.json('/copy', { lesson: 1, sent: 'zzzz', typed: 'zzzz' })).status).toBe(400);
 		const round = await (await ben.json('/copy', { lesson: 1, wpm: 15, farnsworth: 5, sent: 'tean', typed: 'teax' })).json();
@@ -229,31 +246,37 @@ describe('an account', () => {
 		expect(await (await browser().get('/lessons/beginner')).text()).not.toContain('Copy 75%');
 	});
 
-	it('shows Progress to the account it belongs to, and sends a visitor to sign in', async () => {
+	it('shows Progress to the account it belongs to, and sends a visitor to sign in and back', async () => {
 		const visitor = await browser().get('/progress');
 		expect(visitor.status).toBe(303);
-		expect(visitor.headers.get('location')).toBe('/signin?next=/progress');
+		expect(visitor.headers.get('location')).toBe('/auth/login?next=/progress');
 		expect(await (await browser().get('/')).text()).not.toContain('href="/progress"');
 
 		const ben = browser();
-		const signedIn = await ben.post('/signin?next=/progress', { username: 'ben', password: PASSWORD });
+		const signedIn = await ben.signIn('ben', ['member'], '/progress');
 		expect(signedIn.headers.get('location')).toBe('/progress');
 		const page = await (await ben.get('/progress')).text();
-		expect(page).toContain('1 of 38 copied'.replace('1', '4')); // t, e, a and n from the round above
+		expect(page).toContain('4 of 38 copied'); // t, e, a and n from the round above
 		expect(page).toContain('The last five weeks: 0 days met the goal, 0 days had some practice.');
 		expect(page).toContain('T: 1 of 1 copied');
 		expect(page).toContain('Z: not yet copied');
 		expect(await (await ben.get('/')).text()).toContain('href="/progress"');
 
 		const ana = browser();
-		await ana.post('/signin', { username: 'ana', password: PASSWORD });
+		await ana.signIn('ana');
 		expect(await (await ana.get('/progress')).text()).toContain('0 of 38 copied');
+		// Never somewhere else afterwards, whatever the address asked for.
+		expect((await browser().signIn('ana', ['member'], 'https://evil.example/')).headers.get('location')).toBe('/');
 	});
 
 	it('changes the daily goal and the timezone from Settings', async () => {
 		const ben = browser();
-		await ben.post('/signin', { username: 'ben', password: PASSWORD });
-		expect(await (await ben.get('/settings')).text()).toContain('Daily goal');
+		await ben.signIn('ben');
+		const page = await (await ben.get('/settings')).text();
+		expect(page).toContain('Daily goal');
+		// The password is not looked after here.
+		expect(page).toContain(`href="${provider.issuer}/account"`);
+		expect(page).not.toContain('type="password"');
 		expect((await ben.post('/settings?/practice', { goal: '20', timezone: 'Asia/Tokyo' })).status).toBe(200);
 		expect(stored('ben')).toMatchObject({ daily_goal: 20, timezone: 'Asia/Tokyo' });
 		expect(await (await ben.get('/')).text()).toContain('of 20 minutes');
@@ -265,66 +288,59 @@ describe('an account', () => {
 		expect(await (await visitor.get('/settings')).text()).not.toContain('Daily goal');
 	});
 
-	it('keeps the admin page from everybody but an administrator', async () => {
+	it('keeps the admin page from everybody but those the sign-in service calls administrators', async () => {
 		expect((await browser().get('/admin')).status).toBe(404);
 		const ben = browser();
-		await ben.post('/signin', { username: 'ben', password: PASSWORD });
+		await ben.signIn('ben');
 		expect((await ben.get('/admin')).status).toBe(404);
-		expect((await ben.post('/admin?/invite', { note: 'a friend' })).status).toBe(404);
+		expect((await ben.post('/admin?/delete', { id: '1', username: 'ana' })).status).toBe(404);
 		expect(await (await ben.get('/settings')).text()).not.toContain('href="/admin"');
-		expect(db.get<{ n: number }>("select count(*) as n from invites where note = 'a friend'")!.n).toBe(0);
+		expect(stored('ana')).toBeDefined();
+		// Nothing kept here makes an administrator: only the role does.
+		db.run("update users set is_admin = 1 where username_key = 'ben'");
+		const again = browser();
+		await again.signIn('ben');
+		expect((await again.get('/admin')).status).toBe(404);
 	});
 
-	it('lets an administrator invite, reset, lock and delete', async () => {
+	it('shows an administrator who practises, and lets them delete what is kept for somebody', async () => {
 		const boss = browser();
-		expect((await boss.post(auth.linkUrl(auth.adminLink()).replace(origin, ''), { username: 'boss', password: PASSWORD })).status).toBe(303);
+		await boss.signIn('boss', ['member', 'admin']);
 		expect(await (await boss.get('/settings')).text()).toContain('href="/admin"');
 		const page = await (await boss.get('/admin')).text();
 		for (const name of ['ana', 'ben', 'boss']) expect(page).toContain(`<b>${name}</b>`);
 		expect(page).toContain('people practised');
+		// Letting people in is done at the sign-in service.
+		expect(page).toContain('href="https://people.example/admin"');
+		for (const gone of ['?/invite', '?/reset', '?/lock']) {
+			expect(page).not.toContain(gone);
+			expect((await boss.post(`/admin${gone}`, { id: '1' })).status).toBe(404);
+		}
 
-		// An invitation, shown once, that works.
-		const made = await (await boss.post('/admin?/invite', { note: 'Carla' })).text();
-		const link = made.match(/\/join\/[A-Za-z0-9_-]+/)![0];
-		expect(made).toContain('Invitation for Carla');
-		expect(await (await boss.get('/admin')).text()).not.toContain(link);
-		expect((await browser().post(link, { username: 'carla', password: PASSWORD })).status).toBe(303);
-
-		// One that is withdrawn stops working.
-		const second = (await (await boss.post('/admin?/invite', { note: 'Dan' })).text()).match(/\/join\/[A-Za-z0-9_-]+/)![0];
-		const open = db.get<{ id: number }>("select id from invites where note = 'Dan'")!;
-		await boss.post('/admin?/cancel', { id: String(open.id) });
-		expect(await (await browser().get(second)).text()).toContain('This link no longer works');
-
-		// A reset link sets a new password.
-		const carla = db.get<{ id: number }>("select id from users where username_key = 'carla'")!;
-		const reset = (await (await boss.post('/admin?/reset', { id: String(carla.id) })).text()).match(/\/join\/[A-Za-z0-9_-]+/)![0];
-		expect((await browser().post(reset, { password: 'another long password' })).status).toBe(303);
-		expect((await browser().post('/signin', { username: 'carla', password: PASSWORD })).status).toBe(400);
-
-		// A locked account is signed out and cannot sign in.
 		const hers = browser();
-		await hers.post('/signin', { username: 'carla', password: 'another long password' });
-		await boss.post('/admin?/lock', { id: String(carla.id) });
-		expect(await (await hers.get('/')).text()).not.toContain('Sign out');
-		expect((await browser().post('/signin', { username: 'carla', password: 'another long password' })).status).toBe(403);
-		await boss.post('/admin?/unlock', { id: String(carla.id) });
-		expect((await browser().post('/signin', { username: 'carla', password: 'another long password' })).status).toBe(303);
-
+		await hers.signIn('carla');
+		await hers.get('/');
+		const carla = db.get<{ id: number }>("select id from users where username_key = 'carla'")!;
 		// Deleting needs the username typed, and spares administrators.
 		expect((await boss.post('/admin?/delete', { id: String(carla.id), username: 'carl' })).status).toBe(400);
 		const me = db.get<{ id: number }>("select id from users where username_key = 'boss'")!;
 		expect((await boss.post('/admin?/delete', { id: String(me.id), username: 'boss' })).status).toBe(400);
-		expect((await boss.post('/admin?/lock', { id: String(me.id) })).status).toBe(400);
 		expect((await boss.post('/admin?/delete', { id: String(carla.id), username: 'carla' })).status).toBe(200);
 		expect(db.get("select 1 from users where username_key = 'carla'")).toBeUndefined();
+
+		// The role taken away at the sign-in service closes the page at the next refresh at the latest;
+		// here, at the next sign-in.
+		const demoted = browser();
+		await demoted.signIn('boss', ['member']);
+		expect((await demoted.get('/admin')).status).toBe(404);
 	});
 
-	it('changes a password, exports the account and deletes it', async () => {
+	it('exports what is kept for somebody, and deletes it only for somebody who has just signed in', async () => {
 		const b = browser();
-		await b.post(invite(), { username: 'erin', password: PASSWORD });
-		const other = browser();
-		await other.post('/signin', { username: 'erin', password: PASSWORD });
+		// Signed in an hour ago, as far as the sign-in service says.
+		provider.claims = { auth_time: Math.floor(Date.now() / 1000) - 3600 };
+		await b.signIn('erin');
+		provider.claims = {};
 		await b.json('/copy', { lesson: 1, wpm: 15, farnsworth: 5, sent: 'tean', typed: 'tean' });
 
 		expect((await browser().get('/settings/export')).status).toBe(401);
@@ -333,40 +349,51 @@ describe('an account', () => {
 		const data = await file.json();
 		expect(data.account.username).toBe('erin');
 		expect(data.copyRounds).toEqual([expect.objectContaining({ lesson: 1, groups: 1, chars: 4, correct: 4 })]);
-		expect(JSON.stringify(data)).not.toMatch(/password|hash|ben|ana/);
+		expect(JSON.stringify(data)).not.toMatch(/password|hash|sub-|ben|ana/);
 
-		const fields = { current: PASSWORD, password: 'a brand new password', confirm: 'a brand new password' };
-		expect((await b.post('/settings?/password', { ...fields, current: 'not it at all' })).status).toBe(400);
-		expect((await b.post('/settings?/password', { ...fields, confirm: 'something else!' })).status).toBe(400);
-		expect((await b.post('/settings?/password', { ...fields, password: 'short', confirm: 'short' })).status).toBe(400);
-		expect((await b.post('/settings?/password', fields)).status).toBe(200);
-		// This browser stays signed in; the other one is signed out.
-		expect(await (await b.get('/')).text()).toContain('Sign out');
-		expect(await (await other.get('/')).text()).not.toContain('Sign out');
-		expect((await browser().post('/signin', { username: 'erin', password: PASSWORD })).status).toBe(400);
+		expect((await browser().post('/settings?/delete')).status).toBe(401);
+		const stale = await b.post('/settings?/delete');
+		expect(stale.status).toBe(403);
+		expect(await stale.text()).toContain('href="/auth/login?again&amp;next=/settings"');
+		expect(stored('erin')).toBeDefined();
 
-		expect((await b.post('/settings?/delete', { password: PASSWORD })).status).toBe(400);
-		expect((await browser().post('/settings?/delete', { password: 'a brand new password' })).status).toBe(401);
-		expect((await b.post('/settings?/delete', { password: 'a brand new password' })).status).toBe(303);
+		// Asked to sign in again, the app asks the sign-in service for exactly that.
+		const asked = await b.get('/auth/login?again&next=/settings');
+		expect(new URL(asked.headers.get('location')!).searchParams.get('prompt')).toBe('login');
+		provider.person = { sub: 'sub-erin', username: 'erin', roles: ['member'] };
+		const back = provider.callbackFor(asked.headers.get('location')!);
+		expect((await b.get(back.pathname + back.search)).headers.get('location')).toBe('/settings');
+
+		const gone = await b.post('/settings?/delete');
+		// On to signing out, sent again as it was.
+		expect(gone.status).toBe(307);
+		expect(gone.headers.get('location')).toBe('/auth/logout');
 		expect(db.get("select 1 from users where username_key = 'erin'")).toBeUndefined();
 		expect(db.get<{ n: number }>('select count(*) as n from copy_rounds where user_id not in (select id from users)')!.n).toBe(0);
+		expect((await b.post('/auth/logout')).status).toBe(303);
 		expect(await (await b.get('/')).text()).not.toContain('Sign out');
+		expect(db.get("select 1 from users where username_key = 'erin'")).toBeUndefined();
 	});
 
 	it('refuses a form sent from another site', async () => {
 		const b = browser();
-		expect((await b.post('/signin', { username: 'ana', password: PASSWORD }, 'https://evil.example')).status).toBe(403);
-		expect(b.cookie).toBe('');
+		await b.signIn('ana');
+		expect((await b.post('/settings?/practice', { goal: '20' }, 'https://evil.example')).status).toBe(403);
+		expect((await b.post('/settings?/delete', {}, 'https://evil.example')).status).toBe(403);
+		expect(stored('ana').daily_goal).toBe(10);
 	});
 
-	it('signs out on the server, not only in the browser', async () => {
+	it('signs out at the sign-in service too, not only in the browser', async () => {
 		const b = browser();
-		await b.post('/signin', { username: 'ana', password: PASSWORD });
-		const cookie = b.cookie;
-		expect((await b.post('/signout')).status).toBe(303);
-		expect(b.cookie).toBe('');
-		const reused = await fetch(origin + '/', { headers: { cookie, accept: 'text/html' } });
-		expect(await reused.text()).not.toContain('Signed in as');
+		await b.signIn('ana');
+		const before = provider.revoked.length;
+		const out = await b.post('/auth/logout');
+		expect(out.status).toBe(303);
+		// The sign-in there is ended, and the browser is sent there to end its own.
+		expect(provider.revoked.length).toBe(before + 1);
+		expect(out.headers.get('location')).toMatch(new RegExp(`^${provider.issuer}/oauth/logout\\?`));
+		expect(b.jar.has('auth')).toBe(false);
+		expect(await (await b.get('/')).text()).not.toContain('Sign out');
 	});
 
 	it('is never kept by anything in between', async () => {

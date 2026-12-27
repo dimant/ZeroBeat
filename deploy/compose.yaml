@@ -15,15 +15,23 @@ services:
     # diman, so that the database stays his.
     user: "1001:1001"
     networks: [proxy]
+    # No raw packets: on the shared network they would let it answer for a neighbour (README, "Rules").
+    cap_drop: [NET_RAW]
     command: ["node", "/home/diman/.local/share/zerobeat-app/current/index.js"]
+    # AUTH_CLIENT_SECRET and AUTH_COOKIE_SECRET. Generated from secrets.env by deploy.
+    env_file: .env
     environment:
       PORT: "3000"
       # Inside the container; who gets in is decided by Traefik.
       HOST: 0.0.0.0
       # The public name. Forms sent from the private one are trusted in vite.config.ts.
       ORIGIN: https://zerobeat.diman.dev
-      # What one-time links (invitations, password resets) start with.
-      ZEROBEAT_URL: https://zerobeat.diman.dev
+      # People sign in with their diman.dev account. The service is asked inside the machine;
+      # browsers are sent to its public name.
+      AUTH_ISSUER: https://auth.diman.dev
+      AUTH_INTERNAL_URL: http://auth:3000
+      # Where the admin page sends an administrator to let people in.
+      AUTH_ADMIN_URL: https://auth.ts.diman.dev/admin
       # The database. Inside the container at the same path as outside.
       ZEROBEAT_DATA: /home/diman/.local/share/zerobeat
     volumes:
