@@ -49,6 +49,27 @@ describe('somebody who signs in for the first time', () => {
 	});
 });
 
+describe('where a new person is', () => {
+	it('is not known until their browser says, and then their days are days there', () => {
+		const zoe = auth.userFor(who('zoe'));
+		expect(zoe).toMatchObject({ timezone: 'UTC', zoneGiven: false });
+		// 2027-03-10 at noon in UTC is the 11th already in Kiritimati.
+		expect(account.setTimezone(zoe.id, 'Not/AZone')).toBe(false);
+		expect(auth.userFor(who('zoe')).zoneGiven).toBe(false);
+		expect(account.setTimezone(zoe.id, 'Pacific/Kiritimati')).toBe(true);
+		expect(auth.userFor(who('zoe'))).toMatchObject({ timezone: 'Pacific/Kiritimati', zoneGiven: true });
+		expect(row(zoe.id).joined_on).toBe('2027-03-11');
+		// Only the first time: moving later does not move the day they joined.
+		account.setTimezone(zoe.id, 'UTC');
+		expect(row(zoe.id).joined_on).toBe('2027-03-11');
+	});
+	it('is taken as known for an account from before', () => {
+		const id = Number(db.run('insert into users (username, username_key, timezone, joined_on) values (?, ?, ?, ?)', 'yan', 'yan', 'Asia/Tokyo', '2026-11-02').lastInsertRowid);
+		auth.linkAccount('yan', 'sub-yan');
+		expect(auth.userFor(who('yan'))).toMatchObject({ id, timezone: 'Asia/Tokyo', zoneGiven: true });
+	});
+});
+
 describe('what the sign-in service says about a person', () => {
 	it('decides whether they are an administrator, each time', () => {
 		expect(auth.userFor(who('dan', ['member', 'admin'])).isAdmin).toBe(true);

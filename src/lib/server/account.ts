@@ -1,6 +1,6 @@
 // What an account keeps: the sound settings, the lesson the learner was on,
 // and the daily goal. Every query names the user id.
-import { isTimezone } from '../days.ts';
+import { isTimezone, todayIn } from '../days.ts';
 import { clean, goalOrDefault, parse, type Settings } from '../settings.ts';
 import { all, get, run } from './db.ts';
 
@@ -31,7 +31,9 @@ export function setGoal(userId: number, minutes: unknown, today?: string): numbe
 /** Sets where the learner's day rolls over. False for a timezone nobody knows. */
 export function setTimezone(userId: number, timezone: unknown): boolean {
 	if (typeof timezone !== 'string' || !isTimezone(timezone)) return false;
-	run('update users set timezone = ? where id = ?', timezone, userId);
+	// The first time, the day they joined is a day there too.
+	run('update users set joined_on = ? where id = ? and zone_given = 0', todayIn(timezone), userId);
+	run('update users set timezone = ?, zone_given = 1 where id = ?', timezone, userId);
 	return true;
 }
 

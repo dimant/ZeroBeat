@@ -8,7 +8,7 @@ export const load: LayoutServerLoad = ({ locals }) => {
 	if (!user || !locals.today) return { account: null, practice: null };
 	return {
 		// `isNew`: nothing saved yet, so what this browser kept as a visitor becomes theirs (settings.svelte.ts).
-		account: { username: user.username, isAdmin: user.isAdmin, timezone: user.timezone, settings: settingsOf(user.id), isNew: !hasSettings(user.id) },
+		account: { username: user.username, isAdmin: user.isAdmin, timezone: user.timezone, settings: settingsOf(user.id), isNew: !hasSettings(user.id), zoneGiven: user.zoneGiven },
 		practice: summary(user.id, locals.today)
 	};
 };

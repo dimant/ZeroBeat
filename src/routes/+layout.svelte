@@ -4,6 +4,7 @@
 	import { course, lesson } from '#lib/morse/lessons.ts';
 	import { clockTime, flush, halt, player, track } from '#lib/player.svelte.ts';
 	import { restore, shown } from '#lib/settings.svelte.ts';
+	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import type { LayoutProps } from './$types';
@@ -12,6 +13,15 @@
 	onMount(() => {
 		restore(data.account?.settings ?? null, data.account?.isNew ?? false);
 		track(data.account !== null);
+		// A new account does not know where the person is. This browser does: it says so once,
+		// and their days roll over at their own midnight from the start.
+		if (data.account && !data.account.zoneGiven) {
+			const body = new FormData();
+			body.set('timezone', Intl.DateTimeFormat().resolvedOptions().timeZone);
+			void fetch('/settings?/practice', { method: 'POST', body, headers: { 'x-sveltekit-action': 'true' } })
+				.then(() => invalidateAll())
+				.catch(() => {});
+		}
 	});
 
 	// Today's minutes: what the server said last, while a lesson plays; otherwise what the page was given.

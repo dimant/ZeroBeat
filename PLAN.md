@@ -163,6 +163,4 @@ Done when: every sentence the app can say has a test that produces it. `lately.t
       and reset links, the lock, the sessions table and the two link commands are gone;
       migration 4 drops what they kept.
 - [x] A visitor's settings in the browser become the account's the first time they sign in.
-- [ ] A new account's day starts in UTC until the person picks their timezone on the Practice
-      page; the join form used to take the browser's.
-
+- [x] A new account takes the browser's timezone the first time a page is opened.

@@ -149,6 +149,12 @@ describe('an account', () => {
 		// The row is made with the first page they open.
 		const signedIn = await (await b.get('/')).text();
 		expect(stored('ana')).toMatchObject({ sub: 'sub-ana', daily_goal: 10, timezone: 'UTC' });
+		// The page is told to send the browser's timezone, which it does once.
+		expect(signedIn).toMatch(/zoneGiven:\s*false/);
+		expect((await b.post('/settings?/practice', { timezone: 'Europe/Sofia' })).status).toBe(200);
+		expect(stored('ana').timezone).toBe('Europe/Sofia');
+		expect(await (await b.get('/')).text()).toMatch(/zoneGiven:\s*true/);
+		await b.post('/settings?/practice', { timezone: 'UTC' });
 		expect(signedIn).toContain('0 of 10 minutes');
 		expect(signedIn).toContain('Sign out');
 		expect(signedIn).toContain('action="/auth/logout"');

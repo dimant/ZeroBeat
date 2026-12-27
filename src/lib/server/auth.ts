@@ -6,16 +6,16 @@ import type { Identity } from '@dimant/oauth-client';
 import { todayIn } from '../days.ts';
 import { atomic, get, run } from './db.ts';
 
-export type User = { id: number; username: string; isAdmin: boolean; timezone: string };
+export type User = { id: number; username: string; isAdmin: boolean; timezone: string; /** False until their browser has said where they are. */ zoneGiven: boolean };
 
 /** The role at the sign-in service that opens the admin page here. */
 export const ADMIN_ROLE = 'admin';
 
 export const keyOf = (username: string) => username.trim().toLowerCase();
 
-type UserRow = { id: number; sub: string | null; username: string; timezone: string; is_admin: number };
-const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, isAdmin: r.is_admin === 1, timezone: r.timezone });
-const bySub = (sub: string) => get<UserRow>('select id, sub, username, timezone, is_admin from users where sub = ?', sub);
+type UserRow = { id: number; sub: string | null; username: string; timezone: string; is_admin: number; zone_given: number };
+const toUser = (r: UserRow): User => ({ id: r.id, username: r.username, isAdmin: r.is_admin === 1, timezone: r.timezone, zoneGiven: r.zone_given === 1 });
+const bySub = (sub: string) => get<UserRow>('select id, sub, username, timezone, is_admin, zone_given from users where sub = ?', sub);
 
 /** A name nobody here has yet: the person's own, or that with a number after it. */
 function freeName(username: string, exceptId = 0): string {
@@ -45,8 +45,8 @@ export function userFor(identity: Pick<Identity, 'sub' | 'username' | 'roles'>):
 		const again = bySub(identity.sub);
 		if (again) return toUser(again);
 		const username = freeName(identity.username);
-		// The day starts in UTC until the person says where they are; the Practice page asks.
-		run('insert into users (sub, username, username_key, timezone, joined_on, is_admin) values (?, ?, ?, ?, ?, ?)', identity.sub, username, keyOf(username), 'UTC', todayIn('UTC'), isAdmin);
+		// The day starts in UTC for a moment: the first page they open sends their browser's timezone.
+		run('insert into users (sub, username, username_key, timezone, joined_on, is_admin, zone_given) values (?, ?, ?, ?, ?, ?, 0)', identity.sub, username, keyOf(username), 'UTC', todayIn('UTC'), isAdmin);
 		return toUser(bySub(identity.sub)!);
 	});
 }

@@ -97,7 +97,10 @@ const MIGRATIONS = [
 	alter table users drop column password_hash;
 	alter table users drop column is_locked;
 	drop table sessions;
-	drop table invites`
+	drop table invites`,
+	// Whether the person's timezone is theirs or only the one a new account starts with. The
+	// service that signs people in does not know where they are; their browser says, once.
+	`alter table users add column zone_given integer not null default 1`
 ];
 
 const version = () => (db.prepare('pragma user_version').get() as { user_version: number }).user_version;
