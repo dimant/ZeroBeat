@@ -53,6 +53,10 @@ services:
       - homepage.name=ZeroBeat
       - homepage.href=https://zerobeat.diman.dev
       - homepage.description=Morse code trainer for the ear · public, login for tracking
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   proxy:
